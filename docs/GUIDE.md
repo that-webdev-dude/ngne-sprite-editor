@@ -4,6 +4,11 @@
 
 ## Authoring loop
 
+The window has the menu bar at the top, with the document tabs in its centre, and the status
+bar at the bottom. Between them the tool rail runs down the left side; beside it are the
+context bar with the active tool's options, the viewport, the dock (Colour, Palette, Preview)
+on the right, and the timeline under the viewport and the dock.
+
 1. Choose **File → New Sprite…** (Ctrl+Alt+N), give it a name and a canvas size from 1 to
    1024 pixels per side, then Create. Start with 32 × 32 for a small sprite. Pick foreground
    and background colours in the dock; use the pencil, eraser, bucket, lines and shapes in

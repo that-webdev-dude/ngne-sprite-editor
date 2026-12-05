@@ -732,9 +732,10 @@ The reference records in `docs/perf` meet every row on both GPUs (Intel UHD / RT
 the run for release 1.1.1 (2026-11-21, `@ngne/core` 0.4.0 with issues #13 and #17): stroke
 14.5 / 13.5 ms; dirty rectangle 0.019 ms (CPU); playback 0 / 0 skipped; idle 0 / 0. From the
 run for the move onto `@ngne/editor-ui` 0.1.0 (2026-11-26, issue #21, Chrome 158): cached
-frame switch 1 / 1 frame; upload frame switch 12.4 / 12.2 ms; cold load 264 / 1322 ms, medians
-246 / 831 ms. On the RTX 4060 one load of the ten took 1322 ms, 1303 ms of it to the shell
-(DOMContentLoaded at 123 ms); the other nine 531–888 ms. The cold load wakes the GPU with
+frame switch 1 / 1 frame; upload frame switch 12.4 / 12.2 ms. From the run for release 1.2.0
+(2026-12-05, with issue #22, Chrome 158): cold load 265 / 1434 ms, medians 255 / 857 ms. On the
+RTX 4060 one load of the ten took 1434 ms, 1416 ms of it to the shell (DOMContentLoaded at
+126 ms); the other nine 506–927 ms. The cold load wakes the GPU with
 one unmeasured Chrome before its loads (issue #17, `tests/perf/README.md`). Without it, the
 first load on the RTX 4060 after the GPU idled waited about 2.3 s for Chrome's GPU process to
 start, before any page code ran (2368 ms on 2026-11-20), so it did not come from the editor or
