@@ -1,0 +1,62 @@
+/*
+ * The Export Combined Atlas dialog (DESIGN §7, SPEC §9.8): the Export dialog's columns and
+ * parts, with the bundle's name and the list of sprites.
+ */
+.combined-export__name {
+    width: 100%;
+    min-width: 0;
+    height: var(--control-height);
+    padding: 0 var(--space-8);
+    border: var(--border-width) solid var(--border-input);
+    border-radius: var(--radius-control);
+    background: var(--bg-raised);
+    color: var(--text);
+    user-select: text;
+}
+
+.combined-export__sprites {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    max-height: calc(var(--line-height) * 8);
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.combined-export__sprites li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4) var(--space-8);
+    min-width: 0;
+}
+
+.combined-export__sprite-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.combined-export__marker {
+    color: var(--warn);
+}
+
+.combined-export__detail,
+.combined-export__empty,
+.combined-export__layout {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--control-height);
+}
+
+.combined-export__detail {
+    flex: 1;
+}
+
+.combined-export__unreadable {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--danger);
+}

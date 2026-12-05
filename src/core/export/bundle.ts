@@ -53,30 +53,49 @@ const ASEPRITE_FORMS: readonly string[] = ["none", "array", "hash"];
  */
 export function bundle(doc: SpriteDoc, settings: ExportSettings = doc.exportSettings): Bundle {
     const plan = planExport(doc, settings);
-    const { spritesTs, previewConfig, asepriteJson } = settings.files;
-    if (!ASEPRITE_FORMS.includes(asepriteJson)) {
+    assertAsepriteForm(settings.files.asepriteJson);
+    const frames = plan.frameIndices.map((index) => compositeFrame(doc, doc.frames[index].id));
+    const { atlas, meta } = atlasOfPlan(frames, doc, settings, plan);
+    const files = bundleFiles(plan.name, atlas, meta, settings.files, (form) =>
+        asepriteJsonText(meta, plan, doc, form),
+    );
+    return { files, atlas, meta };
+}
+
+/** Throws the "settings" `ExportError` unless the form is one of the Aseprite JSON forms. */
+export function assertAsepriteForm(form: ExportSettings["files"]["asepriteJson"]): void {
+    if (!ASEPRITE_FORMS.includes(form)) {
         throw new ExportError(
             "settings",
             `The Aseprite JSON form must be one of ${ASEPRITE_FORMS.join(", ")}, got ` +
-                `${String(asepriteJson)}.`,
+                `${String(form)}.`,
         );
     }
-    const frames = plan.frameIndices.map((index) => compositeFrame(doc, doc.frames[index].id));
-    const { atlas, meta } = atlasOfPlan(frames, doc, settings, plan);
+}
 
-    const { name } = plan;
+/**
+ * The files of a bundle named `name` (SPEC §9.1), in its order: the PNG of `atlas`, the atlas
+ * JSON of `meta`, and each optional file `files` switches on; `asepriteText` writes the
+ * Aseprite JSON in the form asked for.
+ */
+export function bundleFiles(
+    name: string,
+    atlas: PixelBuffer,
+    meta: AtlasMeta,
+    files: ExportSettings["files"],
+    asepriteText: (form: "array" | "hash") => string,
+): BundleFile[] {
+    const { spritesTs, previewConfig, asepriteJson } = files;
     const text = (ending: string, content: string): BundleFile => ({
         name: `${name}.${ending}`,
         bytes: new TextEncoder().encode(content),
     });
-    const files: BundleFile[] = [
+    const written: BundleFile[] = [
         { name: `${name}.png`, bytes: encodePng(atlas) },
         text("atlas.json", atlasJsonText(meta)),
     ];
-    if (spritesTs) files.push(text("sprites.ts", spritesModuleText(meta, name)));
-    if (previewConfig) files.push(text("preview.config.mjs", previewConfigText(meta, name)));
-    if (asepriteJson !== "none") {
-        files.push(text("aseprite.json", asepriteJsonText(meta, plan, doc, asepriteJson)));
-    }
-    return { files, atlas, meta };
+    if (spritesTs) written.push(text("sprites.ts", spritesModuleText(meta, name)));
+    if (previewConfig) written.push(text("preview.config.mjs", previewConfigText(meta, name)));
+    if (asepriteJson !== "none") written.push(text("aseprite.json", asepriteText(asepriteJson)));
+    return written;
 }

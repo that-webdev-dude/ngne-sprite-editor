@@ -194,43 +194,65 @@ function chosenFile(file: File, handle: Promise<ProjectFileHandle | null>): Chos
     return { name: file.name, size: file.size, read: () => bytesOf(file), handle: () => handle };
 }
 
-/** The open picker of File System Access. */
+/** The open picker of File System Access: one file, or with `multiple` any number. */
 async function pickToOpen(
     show: NonNullable<FileSystemAccessWindow["showOpenFilePicker"]>,
-): Promise<ChosenFile | null> {
+    multiple: boolean,
+): Promise<ChosenFile[]> {
     let handles: NativeFileHandle[];
     try {
-        handles = await show({ id: PICKER_ID, types: PICKER_TYPES, multiple: false });
+        handles = await show({ id: PICKER_ID, types: PICKER_TYPES, multiple });
     } catch (error) {
-        if (isAbort(error)) return null;
+        if (isAbort(error)) return [];
         throw error;
     }
-    const [native] = handles;
-    if (!native) return null;
-    const handle = wrapHandle(native);
-    return chosenFile(await native.getFile(), Promise.resolve(handle));
+    const chosen: ChosenFile[] = [];
+    for (const native of handles) {
+        chosen.push(chosenFile(await native.getFile(), Promise.resolve(wrapHandle(native))));
+    }
+    return chosen;
 }
 
 /**
- * A file input, clicked: the way to open a file without File System Access. Resolves null when
- * the user cancels (Chrome fires `cancel` on the input).
+ * A file input, clicked: the way to open files without File System Access. Resolves with no
+ * file when the user cancels (Chrome fires `cancel` on the input).
  */
-function inputToOpen(): Promise<ChosenFile | null> {
+function inputToOpen(multiple: boolean): Promise<ChosenFile[]> {
     return new Promise((resolve) => {
         const input = document.createElement("input");
         input.type = "file";
         input.accept = PROJECT_FILE_EXTENSION;
+        input.multiple = multiple;
         input.hidden = true;
         input.dataset.projectFileInput = "";
-        const finish = (file: File | null) => {
+        const finish = (files: readonly File[]) => {
             input.remove();
-            resolve(file ? chosenFile(file, Promise.resolve(null)) : null);
+            resolve(files.map((file) => chosenFile(file, Promise.resolve(null))));
         };
-        input.addEventListener("change", () => finish(input.files?.[0] ?? null), { once: true });
-        input.addEventListener("cancel", () => finish(null), { once: true });
+        input.addEventListener("change", () => finish(Array.from(input.files ?? [])), {
+            once: true,
+        });
+        input.addEventListener("cancel", () => finish([]), { once: true });
         document.body.append(input);
         input.click();
     });
+}
+
+/** Asks for project files, one or several or none, with the picker or a file input. */
+function chooseProjects(multiple: boolean): Promise<ChosenFile[]> {
+    const show = pickers().showOpenFilePicker;
+    return typeof show === "function"
+        ? pickToOpen(show.bind(window), multiple)
+        : inputToOpen(multiple);
+}
+
+/**
+ * Asks for any number of project files to read (the combined export, SPEC §9.8): the open
+ * picker with several files allowed, or a file input that takes several. An empty list when
+ * the user cancels.
+ */
+export function chooseProjectFiles(): Promise<ChosenFile[]> {
+    return chooseProjects(true);
 }
 
 /** The page's platform: File System Access where the browser has it, else input and download. */
@@ -238,9 +260,9 @@ export function browserProjectFiles(): ProjectFilePlatform {
     return {
         canChooseSaveTarget: () => typeof pickers().showSaveFilePicker === "function",
 
-        chooseFileToOpen() {
-            const show = pickers().showOpenFilePicker;
-            return typeof show === "function" ? pickToOpen(show.bind(window)) : inputToOpen();
+        async chooseFileToOpen() {
+            const [first] = await chooseProjects(false);
+            return first ?? null;
         },
 
         async chooseSaveTarget(suggestedName) {

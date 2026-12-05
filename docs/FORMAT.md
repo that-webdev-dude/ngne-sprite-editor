@@ -505,7 +505,9 @@ frame only.
 ## 2. Sprite atlas (`ngne-sprite-atlas`), version 1
 
 One JSON file describes one atlas image: where each frame of a sprite lies in the image, how a
-frame is placed when it is drawn, and which frames its animations show for how long. The editor
+frame is placed when it is drawn, and which frames its animations show for how long. The frames
+may come from several sprites (Export Combined Atlas…, SPEC §9.8): the format is the same, with
+no member or rule added. The editor
 exports it as `<name>.atlas.json` beside `<name>.png` (SPEC §9); a game reads it, or uses the
 module exported with it, which carries the same data. It holds no pixels, and of the document
 nothing else: no layers, no palette, no settings.
@@ -723,7 +725,7 @@ or with up to 129 frames played back and forth (256 entries a pass).
 
 ### 2.7 What the editor writes
 
-Beyond the rules, and not for a reader to rely on:
+Beyond the rules, and not for a reader to rely on, in the export of one document (Export…):
 
 - The members in the order of the tables and no other member, laid out as JavaScript's
   `JSON.stringify` lays a value out with an indent of four spaces, in ASCII, with a line feed
@@ -746,6 +748,14 @@ Beyond the rules, and not for a reader to rely on:
   settings (SPEC §9.4), which the file does not record.
 - In the image: every pixel with alpha 0 as `0, 0, 0, 0`, and no chunk besides IHDR, IDAT and
   IEND.
+
+The combined atlas (SPEC §9.8) is written the same way, with these differences: `<name>` is the
+slug of the bundle's name; the frames are those of several documents, sprite by sprite, with
+IDs `<sprite slug>-<index>` of at most 76 characters; animations are `<sprite slug>_<tag ID>`
+(so with `_`), or `<sprite slug>` for a sprite of several frames without a tag; `sourceW`,
+`sourceH` and `pivot` are each frame's own document's; frames with the same pixels share a
+rectangle also across documents; and the rectangles are placed by the packed layout of SPEC
+§9.4, not on a grid.
 
 ### 2.8 Reading
 

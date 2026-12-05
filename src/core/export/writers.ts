@@ -1,3 +1,4 @@
+import type { TagPlayback } from "../animation";
 import type { SpriteDoc } from "../model";
 import { ATLAS_GENERATOR } from "./atlasFormat";
 import type { AtlasMeta } from "./atlasFormat";
@@ -97,8 +98,44 @@ export function asepriteJsonText(
     form: "array" | "hash",
 ): string {
     const first = plan.frameIndices[0];
-    const frames = plan.frameIndices.map((documentIndex) => {
-        const id = frameId(plan.name, documentIndex);
+    const frames = plan.frameIndices.map((documentIndex) => ({
+        id: frameId(plan.name, documentIndex),
+        durationMs: doc.frames[documentIndex].durationMs,
+    }));
+    const tags = plan.animations.map((animation) => ({
+        ...animation,
+        from: animation.from - first,
+        to: animation.to - first,
+    }));
+    return asepriteSheetText(meta, frames, tags, form);
+}
+
+/** A frame of `<name>.aseprite.json`: its atlas ID and its duration. */
+export interface AsepriteFrame {
+    id: string;
+    durationMs: number;
+}
+
+/** A tag of `<name>.aseprite.json`: an animation, with its range as positions in the frames. */
+export interface AsepriteTag {
+    id: string;
+    playback: Pick<TagPlayback, "direction" | "repeat">;
+    from: number;
+    to: number;
+    color: number | undefined;
+}
+
+/**
+ * The text of `<name>.aseprite.json` from the frames in the file's order and its tags, as
+ * `asepriteJsonText` describes it. The combined export (SPEC §9.8) writes its file with it.
+ */
+export function asepriteSheetText(
+    meta: AtlasMeta,
+    frameList: readonly AsepriteFrame[],
+    tags: readonly AsepriteTag[],
+    form: "array" | "hash",
+): string {
+    const frames = frameList.map(({ id, durationMs }) => {
         const { x, y, w, h, sourceW, sourceH, offsetX, offsetY } = meta.frames[id];
         const contentW = Math.min(w, sourceW - offsetX);
         const contentH = Math.min(h, sourceH - offsetY);
@@ -110,14 +147,14 @@ export function asepriteJsonText(
             trimmed: !whole,
             spriteSourceSize: { x: offsetX, y: offsetY, w: contentW, h: contentH },
             sourceSize: { w: sourceW, h: sourceH },
-            duration: doc.frames[documentIndex].durationMs,
+            duration: durationMs,
         };
         return { id, data };
     });
-    const frameTags = plan.animations.map(({ id, playback, from, to, color }) => ({
+    const frameTags = tags.map(({ id, playback, from, to, color }) => ({
         name: id,
-        from: from - first,
-        to: to - first,
+        from,
+        to,
         direction: playback.direction,
         ...(playback.repeat > 0 ? { repeat: String(playback.repeat) } : {}),
         ...(color !== undefined && (color & 0xff) !== 0 ? { color: hexColor(color) } : {}),

@@ -156,6 +156,8 @@ the repository.
 | --- | --- | --- |
 | 2026-11-17 | `src/core/raster/pixelPerfect.ts` | Spec writer: the auditor of 2026-11-17, who had read the earlier file but not Aseprite's source; the spec gives the rule by its output (L corners, neighbours in the path as drawn, the pixel after a removed one kept), goldens and the interface the code and tests use. Implementer: a separate implementer given the spec, the tests and `docs/SPEC.md` only, in a worktree of `main` at `3c55bf9` with the file deleted, told not to read its history, any other checkout or any other program's source; it reported reading none. Acceptance: the existing tests unchanged; the new file and the earlier one give the same output on 200,000 random paths. |
 
+| 2026-12-05 | `src/core/combinedExport/skylinePack.ts` | Written from the published description of skyline bottom-left packing in J. Jylänki, "A Thousand Ways to Pack the Bin – A Practical Approach to Two-Dimensional Rectangle Bin Packing" (2010), without its waste map, by an implementer who read no packer's source code (issue #22). The project's own `pack.ts` cuts each frame; the placement order, candidate widths and tie-breaks are this project's (SPEC §9.4). |
+
 ## Audits
 
 | Date | Revision | Scope | Result |

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Export: combined atlas
+
+- File → Export Combined Atlas… exports one NGNE bundle from several sprites of different
+  sizes: `.ngsprite` files, read as saved, and open documents, with their unsaved edits. Frames
+  are packed by size into one atlas; frame IDs are `<sprite>-<index>` and animation IDs
+  `<sprite>_<tag>`. The dialog shows the final IDs, the files and the atlas before it writes.
+  The `ngne-sprite-atlas` and `.ngsprite` formats are unchanged, and so is Export….
+
 ### Interface: `@ngne/editor-ui` 0.1.0
 
 - The editor's shell and shared interface now come from `@ngne/editor-ui` 0.1.0, the NGNE editor

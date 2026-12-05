@@ -40,7 +40,7 @@ export function tabLabel(spriteName: string, fileName: string | null): TabLabel 
 
 /** The tabs of the open documents, in their order. */
 export function documentTabs(
-    state: SessionsState,
+    state: Pick<SessionsState, "documents">,
     files: Pick<FileWorkflows, "fileOf">,
 ): TabInfo[] {
     return state.documents.map((entry) => ({

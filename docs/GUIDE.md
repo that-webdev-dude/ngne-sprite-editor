@@ -145,6 +145,22 @@ Other File menu exports are current-frame PNG (1–16×, up to 8192 pixels per s
 PNG sequence zip and GIF (1–8×). GIF thresholds alpha at 128, reduces to at most 256 colours
 per frame (255 with transparency), and rounds durations to 10 ms with a 20 ms minimum.
 References, onion skins, grids, symmetry guides and tiled copies are excluded from exports.
+
+### Combined atlas
+
+**File → Export Combined Atlas…** packs several sprites, of any sizes, into one bundle. Add
+`.ngsprite` files with **Add files…** (read as saved) or open documents with **Add open
+document** (exported as they are, unsaved edits included); the list is chosen again for each
+export. Name the bundle, set padding, extrusion, trimming and duplicate merging, and pick the
+files and the folder as in Export. These settings are the app's, not a document's.
+
+Frames are named `<sprite>-<index>` and animations `<sprite>_<tag>`, where `<sprite>` is the
+slug of the document name; a multi-frame sprite without tags gets one looping animation named
+`<sprite>`. When two sprites have the same slug, the later one gets `-2`, `-3`, …. An
+animation ID longer than 80 characters is shortened with a number at its end. The dialog lists
+the final IDs and warns for each one changed. Frames are packed by size, without a grid. One
+atlas holds at most 65 536 frames and 65 536 animation entries, and 8192 pixels per side.
+
 See [SPEC §9](SPEC.md#9-ngne-asset-export-c1) and [FORMAT §2](FORMAT.md#2-sprite-atlas-ngne-sprite-atlas-version-1).
 
 ## Use the bundle in an NGNE game

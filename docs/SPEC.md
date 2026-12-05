@@ -82,6 +82,7 @@ owner acknowledges under A1 (§12).
 | File       | NGNE bundle export (C1), Aseprite-format JSON, PNG, sprite sheet, PNG sequence | M5 |
 | File       | Export subset: all frames or one tag                                 | M5    |
 | File       | GIF export                                                           | M6    |
+| File       | Combined atlas: several sprites of different sizes in one bundle (§9.8) | Post-v1 |
 | File       | Export split by layer or tag; chosen-layer export                    | Later |
 | File       | `.aseprite` import/export; open/save GIF, JPG, BMP, WebP             | Later |
 | Edit       | Unlimited undo/redo within a memory budget                           | M0    |
@@ -1873,6 +1874,22 @@ frame's corner.
 - Atlas side limit 8192 px. With padding 1 that is 49 frames at 1024², 961 at 256², 15 876 at
   64². Exceeding it is an export error naming the limit and the required size.
 - Packing is deterministic for identical documents and settings.
+- The combined atlas (§9.8) has a fourth layout, packed, which is not an `ExportSettings.layout`
+  value and is offered only there. Each frame is cut as the grid cuts it (trim, even size,
+  extrude gutter), then placed by a skyline, bottom-left first (J. Jylänki, "A Thousand Ways
+  to Pack the Bin – A Practical Approach to Two-Dimensional Rectangle Bin Packing", 2010,
+  without its waste map; written from that description, no packer's code read):
+  - a box is the rectangle plus `2·extrude + padding` in each direction, and boxes are placed
+    from (padding, padding), so padding lies between rectangles and on every side;
+  - placement order: box height descending, then width descending, then frame order (in the
+    atlas's frame order: the sprites in list order, each sprite's frames in its order);
+  - each box goes where its bottom edge is lowest on the skyline, then leftmost;
+  - bin widths tried: √(total box area) × 1, 1.1, 1.2, 1.35, 1.5, 1.75 and 2, the widest box,
+    and `8192 − padding`, each clamped to [widest box, min(sum of widths, 8192 − padding)];
+    the result of least area wins, then the shorter longer side, then the narrower;
+  - the atlas is the used extent plus padding on the right and bottom;
+  - merged frames (identical pixels, also across sprites) share one rectangle and one box.
+  The atlas side limit and its error are as above, naming the smallest larger side found.
 
 ### 9.5 Generated modules
 
@@ -2043,6 +2060,64 @@ Export is accepted only when all three hold (SE-053):
    8 bits. Fixtures include odd document sizes, trimmed frames, merged duplicates, an
    off-centre pivot, rotation by 90°, 180° and 270° near the view origin as well as away from
    it, `flipX` and `scale: 2`.
+
+### 9.8 Combined atlas
+
+Export Combined Atlas… (File menu, after Export GIF…, no key; issue #22) writes one bundle
+of §9.1 from several sprites of different sizes. The dialog is DESIGN §7, Export combined
+atlas. `ngne-sprite-atlas` v1 and `.ngsprite` v1 are unchanged: the bundle is an ordinary v1
+atlas whose frames come from several documents (FORMAT §2). Its code is `core/combinedExport`
+(the plan, the IDs, the packer, the bundle) and `app/export/combined*` (the workflow, the
+dialog's state, the settings).
+
+- Sources: `.ngsprite` files, chosen with the open picker (several at once), read as saved;
+  and open documents, added from a list of the open tabs, exported as they are, unsaved
+  edits included. A file that cannot be read is listed in the dialog with its reason and left
+  out. The list is not saved anywhere: each export chooses its sprites again. An open
+  document closed while the dialog is open leaves the list. The documents are never changed:
+  no export setting, no dirty flag.
+- Each sprite gives all its frames, whatever its own export settings name, with its pivot; its
+  tags give animations as in §9.3. The document's export settings are not read.
+- `<name>` is the slug (§9.1) of the dialog's Name, default `atlas`.
+- IDs:
+  - A sprite's slug is the slug of its document name. All sprites' slugs are reserved first;
+    a later sprite whose slug an earlier one has takes the lowest free `-2`, `-3`, …, so
+    `hero`, `hero`, `hero-2` give `hero`, `hero-3`, `hero-2`.
+  - Frames: `<sprite slug>-<index>`, the index within the sprite. A sprite slug has at most
+    70 characters with its suffix and an index at most 5 digits, so a frame ID has at most
+    76 and is never shortened.
+  - Animations: `<sprite slug>_<tag ID>`, the tag ID as §9.3 gives it within the sprite; a
+    tagless multi-frame sprite has one `"loop"` animation `<sprite slug>`. A one-frame
+    sprite without tags has none.
+  - An animation ID longer than 80 characters is shortened: `<sprite slug>_` is kept, the tag
+    ID is cut so that with `-<n>` the ID has at most 80 characters, a `-` left at the end of
+    the cut is dropped, and `<n>` is the lowest number from 2 that gives an ID no other
+    animation has. IDs of 80 characters or fewer are reserved first; long ones are shortened in
+    the atlas's order. The dialog warns for each one shortened.
+- Order: frames sprite by sprite, in list order; animations likewise, each sprite's in tag
+  order.
+- Packing: the packed layout of §9.4, always; padding, extrude, trim and merge identical
+  frames are the dialog's.
+- Files: as §9.1. `<name>.sprites.ts` and `<name>.preview.config.mjs` are those of a single
+  sprite's bundle for this atlas; `<name>.aseprite.json` lists the frames in atlas order and
+  each sprite's tags with their frame ranges moved to where the sprite's frames start.
+- Limits: 65 536 frames and 65 536 animation entries in all, refused with typed errors that
+  name the count before any frame is composited; a sprite's own limits as §9.3, its error
+  named by the sprite; the atlas side as §9.4.
+- Warnings: a sprite slug changed for a clash, a tag ID that is not its name's slug (as
+  §9.6), a shortened animation ID, an atlas side above 90% of 8192 px.
+- Settings: Name, padding, extrude, trim, merge, and the file switches are the app's, kept in
+  `localStorage` under `ngne-sprite-editor.combined-export` as `{ version: 1, values }`. They
+  apply at once; a value out of range changes nothing; a stored value that is not valid gives
+  that field's default. No document holds them.
+- Delivery as §9.6: one folder for the combined export, kept in the export folders' database
+  under `combined-atlas`; the zip `<name>.zip` without File System Access. Before it writes
+  into a folder that holds files of the bundle it asks Replace or Cancel, unless this session
+  has already written a bundle of that name there. It is a file operation of §10, with the
+  same result and error toasts; it stops when an open document of the list was closed
+  meanwhile ("A document of the list was closed meanwhile.") or a stroke began.
+- Conformance: §9.7 applies; its E2E exports two project files and an open document of three
+  sizes (`tests/e2e/multi-sprite-atlas.spec.ts`).
 
 ## 10. Project file and persistence
 

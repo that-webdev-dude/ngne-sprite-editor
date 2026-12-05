@@ -28,7 +28,7 @@ export interface ExportPreview {
 }
 
 /** Whether the text has a character a slug keeps (SPEC §9.1: a–z, 0–9 after lowering A–Z). */
-function hasSlugCharacter(text: string): boolean {
+export function hasSlugCharacter(text: string): boolean {
     return /[A-Za-z0-9]/.test(text);
 }
 
@@ -57,14 +57,16 @@ export function exportWarnings(doc: SpriteDoc, result: Bundle): string[] {
             );
         }
     });
-    const { width, height } = result.meta;
-    if (Math.max(width, height) > ATLAS_WARNING_SHARE * MAX_ATLAS_SIDE) {
-        warnings.push(
-            `The atlas is ${width} × ${height} px, within 10% of the limit of ` +
-                `${MAX_ATLAS_SIDE} px a side.`,
-        );
-    }
-    return warnings;
+    return [...warnings, ...atlasSizeWarnings(result.meta)];
+}
+
+/** The warning of an atlas whose width or height is within 10% of the side limit, if any. */
+export function atlasSizeWarnings({ width, height }: { width: number; height: number }): string[] {
+    if (Math.max(width, height) <= ATLAS_WARNING_SHARE * MAX_ATLAS_SIDE) return [];
+    return [
+        `The atlas is ${width} × ${height} px, within 10% of the limit of ` +
+            `${MAX_ATLAS_SIDE} px a side.`,
+    ];
 }
 
 /** The message an export failure shows. */
