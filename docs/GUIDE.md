@@ -135,7 +135,8 @@ Barracano (the text is at the top of each): use, change and ship them with no no
 Tags become animations, with suffixes for duplicate slugs. A multi-frame sprite without tags
 gets one looping animation. Finite repeats and ping-pong sequences are written out in the
 animation entries. Rectangles are never rotated and get transparent right/bottom padding to
-even dimensions for NGNE centre snapping. Trim offsets and the source-frame pivot preserve
+even dimensions, so that they land on the same pixels under every supported NGNE version's
+pixel snapping. Trim offsets and the source-frame pivot preserve
 placement; drawing uses those values rather than the atlas cell corner.
 
 Pick an output folder when File System Access is available; the handle is remembered per

@@ -392,7 +392,8 @@ technical review. SE-002 measures the ones marked ⚠ before any ticket builds o
 migration to 0.3.0 changed the rows of §6.1 and §6.2 it names; the others hold for 0.3.0.
 The migration to 0.4.0 (through 0.3.1) only added API: §6.1 holds unchanged but for the
 `TextureSampling` that `ed:checker` passes since issue #13 (§6.4), and §6.2 rows 2, 6 and 7
-name what 0.3.1 and 0.4.0 changed.
+name what 0.3.1 and 0.4.0 changed. Row 7 also gives 0.5.0's snapping rule, which decides how
+exported rectangles land in a game on that version (§9.2); the editor is not on 0.5.0.
 Each addition that could retire a workaround is recorded in §6.8.
 
 ### 6.1 Engine surface used
@@ -421,7 +422,7 @@ All symbols are exported from the package root.
 | 4  | 0.2.1: manually registered textures cannot be released, only replaced; NGNE retains a bitmap copy per slot. 0.3.0: `releaseTexture(id)` removes the registration and its copy at once and invalidates pending work for the ID | Fixed, bounded slot IDs; an unused slot is released (0.2.1: replaced by a 1×1 image) |
 | 5  | A frame referencing a texture that is not ready is skipped entirely and reported | Frame builders reference only slots whose first upload resolved |
 | 6  | Sampler is nearest, clamp-to-edge; one blend (premultiplied source-over); tint is a multiply. 0.4.0: nearest and clamp are the default; a registration may choose `TextureSampling` (`linear`, `repeat`) | Blend modes, onion tint and smooth reference scaling happen on the CPU. `ed:checker` is registered with `repeat` and holds one period of the pattern (§6.4); every other registration keeps the default (§6.8) |
-| 7  | 0.2.1–0.3.1: `Frame` rounds sprite **centres** when `camera.pixelSnap` is true (the default). 0.4.0: it rounds the quad's corner, so integer-sized quads, odd and flipped included, cover whole pixels; even-sized unrotated quads and `pixelSnap = false` are unchanged | Viewport and preview disable snapping and place quads from an integer top-left; exported rects are even-sized (§9.2), which keeps them pixel-aligned on 0.3.x as on 0.4.0 ⚠ |
+| 7  | 0.2.1–0.3.1: `Frame` rounds sprite **centres** when `camera.pixelSnap` is true (the default). 0.4.0: it rounds the quad's corner, so integer-sized quads, odd and flipped included, cover whole pixels; even-sized unrotated quads and `pixelSnap = false` are unchanged. 0.5.0 (ngne#64): an odd extent snaps from the rounded centre again, at corner `round(c) − ceil(n/2)` for an extent of `n` render pixels, still on whole pixels; even extents and `pixelSnap = false` are unchanged | Viewport and preview disable snapping and place quads from an integer top-left; exported rects are even-sized (§9.2): unrotated or quarter-turned at a whole-number scale they land on the same pixels on 0.3.x, 0.4.0 and 0.5.0, where an odd size lands differently on each ⚠ |
 | 8  | Clear colour is opaque                                                    | Checkerboard and preview backgrounds are drawn as sprites/rects    |
 | 9  | Images are straight alpha, sRGB, decoded without conversion               | Build bitmaps from `ImageData` with `premultiplyAlpha: "none"`     |
 | 10 | No texture readback API                                                   | Exports come from the CPU compositor; tests read the canvas back in-page right after a render |
@@ -822,7 +823,7 @@ fail on 0.3.0; its figures are from SwiftShader and Intel UHD.
 | No repeat addressing or linear filtering | Finite checker texture; CPU resample reference display images after zoom settles | SE-011, SE-045; a whole-pixel reference move at fractional zoom can change rounded width by 1 px and cause a resample; accepted display trade-off at checkpoint E | **Resolved** in 0.4.0 by `TextureSampling` (ngne#54): a repeat checker period tiles a quad exactly (0 of 7600 pixels off) and a linear ramp lies within 0.375 of bilinear, nearest staying the default (`ngne-040-gaps`). Linear has no mipmaps, so strong minification can alias. The checker is one repeating period since issue #13 (§6.4; `checker-period`: 0 of 246 views differ from the finite image on SwiftShader and Intel UHD); CPU resampling of references kept |
 | No camera zoom | Scale sprite sizes and positions while building frames | SE-002 Q3 and SE-012: device-pixel mapping checked at fractional DPR (§6.4) | **Resolved** in 0.4.0 by `Camera.zoom` (ngne#53): where the document's edges fall on whole device pixels (scales 1–4) a zoomed camera draws the same device pixels as this scaling; at scales 0.5, 1.1, 1.25, 1.5, 2.5 and 3.75, 30–1990 pixels of a 37 × 23 document differ, because the viewport rounds the document rectangle to whole device pixels and the camera does not (`ngne-040-gaps`). Scaling kept |
 | No texture readback | Export CPU composites; read the canvas in-page immediately after render for tests | SE-002 Q7, SE-053 conformance; opaque readback exact on both reference GPUs | **Still applicable.** 0.4.0 has no readback API |
-| Centre snapping misaligns odd-sized sprites | Disable snapping in editor/preview; even-pad export rectangles and round generated-helper placement | SE-002 Q9: odd default-snapped sprite differed on RTX 4060; exact quarter turns and alpha tolerance covered by conformance | **Resolved** in 0.4.0 by corner snapping (ngne#51): a 5 × 3 quad at fractional centres, flipped on either axis or both, maps every texel to one pixel with snapping on; 0.3.0 failed the flipped cases (`ngne-040-gaps`). Snapping stays off in the editor and atlas rectangles stay even (§9.2), so exported modules place the same on 0.3.x and 0.4.0 |
+| Centre snapping misaligns odd-sized sprites | Disable snapping in editor/preview; even-pad export rectangles and round generated-helper placement | SE-002 Q9: odd default-snapped sprite differed on RTX 4060; exact quarter turns and alpha tolerance covered by conformance | **Resolved** in 0.4.0 by corner snapping (ngne#51): a 5 × 3 quad at fractional centres, flipped on either axis or both, maps every texel to one pixel with snapping on; 0.3.0 failed the flipped cases (`ngne-040-gaps`). Snapping stays off in the editor and atlas rectangles stay even (§9.2): even sizes land on the same pixels on 0.3.x, 0.4.0 and 0.5.0, whose ngne#64 snaps odd sizes from the rounded centre again, a third rule for them (issue #16) |
 | No recovery event | Poll `status` and `sprites` on draws/focus/visibility and an idle timer; rebuild after failed recovery | SE-002 Q8: status-only polling redrew 0/5 Intel UHD and 1/5 RTX 4060 losses; the adopted counter fallback redrew 5/5 on each (945/1047 ms slowest). A user toast describes replacement | **Resolved** in 0.3.0. `onLifecycle` and `ready(signal)` in the viewport and the preview; the timer, focus/visibility reads and `sprites` checks are gone. Rebuild after a failed recovery kept. Unchanged in 0.4.0 (`se-011-renderer`) |
 | Animation entries have neither direction nor repeat count | Expand reverse/ping-pong and finite repeats in exported entries, capped at 65 536 | SE-051/SE-053: generated lookup and consumer conformance | **Still applicable.** 0.4.0 adds no direction or repeat count |
 | BrowserGame exposes the renderer only after start; start/stop cannot overlap and a tick/render error fails the game | Host uploads after start, gate rendering on ready slots, serialize lifecycle and rebuild failures | SE-002 Q5–6 and SE-054; demand scheduler and sliced composite preparation keep preview work bounded | **Still applicable.** Its status polling moved to `onLifecycle` in 0.3.0 (row above); `pv:atlas` is released when the atlas is set to none. Unchanged in 0.4.0 (`se-054-preview`) |
@@ -1809,7 +1810,13 @@ carrying a notice. They hold no third-party code.
 
 - `x, y, w, h`: atlas rectangle in pixels, top-left origin, never rotated. **`w` and `h` are
   always even**: odd rectangles are padded with one transparent column/row on the right/bottom.
-  This keeps quads pixel-aligned under NGNE's default centre snapping (§6.2 #7).
+  Unrotated or quarter-turned at a whole-number scale, an even rectangle lands on the same
+  pixels under the snapping of NGNE 0.3.x, 0.4.0 and 0.5.0; an odd one would land differently
+  under each, because each rounds odd sizes its own way (§6.2 #7).
+- Decided 2026-11-28 (issue #16): version 1 keeps even rectangles, at a cost of at most one
+  transparent column and row per odd frame; rectangles sized to their content would need a new
+  atlas version (FORMAT §2.9). Revisit when the exported module no longer supports 0.3.x, the
+  engine's snapping rule has stopped changing, and a consumer reports a cost from the padding.
 - `sourceW, sourceH`: untrimmed frame size (the document size, may be odd).
   `offsetX, offsetY`: where the rectangle's top-left sits inside the source frame. Because of
   the even padding a rectangle may extend one pixel past the source frame
@@ -1840,8 +1847,8 @@ sign), so a quad at an integer anchor has integer edges under both snapping mode
 applies only at exactly `θ = 0`; rotated sprites use the unrounded value (a difference of at
 most half a pixel). A quarter turn is exact: a `sin θ` or `cos θ` less than 1e-12 from 0 is
 taken as 0 and the other as ±1. `Math.sin(Math.PI)` is 1.2e-16, and what it adds to a centre
-ending in .5 has the sign of the frame's offset, so NGNE's centre snapping would round the
-frames of one trimmed sheet apart. For an untrimmed frame of even size this is the maths in
+ending in .5 has the sign of the frame's offset, so NGNE's snapping, which then rounds a
+coordinate ending in .5, would round the frames of one trimmed sheet apart. For an untrimmed frame of even size this is the maths in
 NGNE's `demo/sprites.ts`, equal to the last bit for a centre pivot. The runtime also offers
 top-left placement
 (`centre = (X + offsetX + w/2, Y + offsetY + h/2)`) for callers that position by the source

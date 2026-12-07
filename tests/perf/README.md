@@ -86,19 +86,39 @@ has drawn its first frame, and the animation frame that finds it there paints it
 
 ## Commands
 
-On the reference hardware (one GPU at a time; the Node benchmark once):
+On the reference hardware (one GPU at a time; the Node benchmark once), in PowerShell:
 
 ```text
-PERF_RECORD=1 PERF_GPU=intel-uhd npx vitest run --config vitest.perf.config.ts --silent=false tests/perf/se-015-stroke-latency.perf.ts
-PERF_RECORD=1 npx vitest run --config vitest.perf.config.ts --silent=false tests/perf/se-010-dirty-rectangle.perf.ts
-PERF_RECORD=1 PERF_GPU=intel-uhd npx vitest run --config vitest.perf.config.ts --silent=false tests/perf/se-070-frame-switch-cached.perf.ts
-PERF_RECORD=1 PERF_GPU=intel-uhd npx vitest run --config vitest.perf.config.ts --silent=false tests/perf/se-070-frame-switch-upload.perf.ts
-PERF_RECORD=1 PERF_GPU=intel-uhd npx vitest run --config vitest.perf.config.ts --silent=false tests/perf/se-024-playback.perf.ts
-PERF_RECORD=1 PERF_GPU=intel-uhd npx vitest run --config vitest.perf.config.ts --silent=false tests/perf/se-070-idle.perf.ts
-PERF_RECORD=1 PERF_GPU=intel-uhd npx vitest run --config vitest.perf.config.ts --silent=false tests/perf/se-070-cold-load.perf.ts
+$env:PERF_RECORD = '1'; $env:PERF_GPU = 'intel-uhd'
+npx.cmd vitest run --config vitest.perf.config.ts --silent=false tests/perf/se-015-stroke-latency.perf.ts
+Remove-Item Env:PERF_RECORD, Env:PERF_GPU
+
+$env:PERF_RECORD = '1'
+npx.cmd vitest run --config vitest.perf.config.ts --silent=false tests/perf/se-010-dirty-rectangle.perf.ts
+Remove-Item Env:PERF_RECORD
+
+$env:PERF_RECORD = '1'; $env:PERF_GPU = 'intel-uhd'
+npx.cmd vitest run --config vitest.perf.config.ts --silent=false tests/perf/se-070-frame-switch-cached.perf.ts
+Remove-Item Env:PERF_RECORD, Env:PERF_GPU
+
+$env:PERF_RECORD = '1'; $env:PERF_GPU = 'intel-uhd'
+npx.cmd vitest run --config vitest.perf.config.ts --silent=false tests/perf/se-070-frame-switch-upload.perf.ts
+Remove-Item Env:PERF_RECORD, Env:PERF_GPU
+
+$env:PERF_RECORD = '1'; $env:PERF_GPU = 'intel-uhd'
+npx.cmd vitest run --config vitest.perf.config.ts --silent=false tests/perf/se-024-playback.perf.ts
+Remove-Item Env:PERF_RECORD, Env:PERF_GPU
+
+$env:PERF_RECORD = '1'; $env:PERF_GPU = 'intel-uhd'
+npx.cmd vitest run --config vitest.perf.config.ts --silent=false tests/perf/se-070-idle.perf.ts
+Remove-Item Env:PERF_RECORD, Env:PERF_GPU
+
+$env:PERF_RECORD = '1'; $env:PERF_GPU = 'intel-uhd'
+npx.cmd vitest run --config vitest.perf.config.ts --silent=false tests/perf/se-070-cold-load.perf.ts
+Remove-Item Env:PERF_RECORD, Env:PERF_GPU
 ```
 
-and the same with `PERF_GPU=rtx-4060`. The ids are the benchmarks' own:
+and the same with `$env:PERF_GPU = 'rtx-4060'`. The ids are the benchmarks' own:
 `se-015-stroke-latency-<gpu>`, `se-010-dirty-rectangle`, `se-070-frame-switch-cached-<gpu>`,
 `se-070-frame-switch-upload-<gpu>`, `se-024-playback-<gpu>`, `se-070-idle-<gpu>`,
 `se-070-cold-load-<gpu>`.

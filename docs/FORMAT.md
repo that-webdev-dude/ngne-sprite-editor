@@ -644,9 +644,12 @@ as it was drawn, the **source frame**. All coordinates are in pixels, from the t
 | `pivot`      | array   | Two numbers, each 0..1      | The point of the source frame that is drawn on the anchor, as fractions of `sourceW` and `sourceH`: `[0, 0]` is the top-left corner, `[1, 1]` the bottom-right |
 
 - The rectangle lies inside the image: `x + w ≤ width` and `y + h ≤ height`.
-- `w` and `h` are even, so that a quad of that size centred on a whole pixel has its edges on
-  pixel boundaries (NGNE rounds the centre of a sprite, SPEC §6.2). A source frame of odd size
-  therefore has a rectangle one pixel larger: the rectangle may reach **one pixel past the
+- `w` and `h` are even. Drawn unrotated or by quarter turns at a whole-number scale, an even
+  rectangle lands on the same pixels under the snapping of NGNE 0.3.x, 0.4.0 and 0.5.0; an odd
+  one would land differently under each, because each rounds odd sizes its own way (SPEC §6.2
+  #7). Version 1 keeps even sizes for that reason (decided 2026-11-28, issue #16): rectangles
+  sized to their content would be a new version (§2.9). A source frame of odd size therefore
+  has a rectangle one pixel larger: the rectangle may reach **one pixel past the
   source frame** on the right and at the bottom, and no further:
   `offsetX + w ≤ sourceW + 1` and `offsetY + h ≤ sourceH + 1`.
 - The **content** of a frame is the part of its rectangle inside the source frame:
@@ -833,8 +836,9 @@ number, and before it mirrors: a pivot that falls between two pixels would other
 every pixel of the frame across two pixels of the screen. All frames of one sprite then move
 by the same amount, at most half a pixel. A rotated frame is not rounded, but a quarter turn
 is taken exactly: a sine or cosine of `θ` less than 1e-12 from 0 counts as 0 and the other as
-1 or −1. In floating point the sine of π is 1.2e-16, and a renderer that rounds the centres of
-sprites, as NGNE does, would otherwise round the frames of one sprite apart.
+1 or −1. In floating point the sine of π is 1.2e-16, and a renderer that rounds positions to
+whole pixels, as NGNE does with snapping on, would otherwise round the frames of one sprite
+apart.
 
 In the example, `hero-1` drawn at `A = (100, 80)` has
 `d = (5 + 10 − 15.5, 22 + 5 − 32) = (−0.5, −5)`, rounded `(0, −5)`: a quad of 20 × 10
