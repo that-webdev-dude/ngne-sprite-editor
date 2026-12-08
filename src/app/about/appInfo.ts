@@ -24,15 +24,3 @@ export const appInfo: AppInfo = {
     repositoryUrl: REPOSITORY_URL,
     changelogUrl: `${REPOSITORY_URL}/blob/main/CHANGELOG.md`,
 };
-
-/**
- * The one line Copy version info puts on the clipboard, for a bug report:
- * "ngne-sprite-editor <version> · @ngne/core <version> · <user agent>".
- */
-export function versionLine(info: AppInfo, userAgent: string): string {
-    return [
-        `${info.packageName} ${info.version}`,
-        `${info.engine.packageName} ${info.engine.version}`,
-        userAgent,
-    ].join(" · ");
-}

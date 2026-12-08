@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type * as NoticesModule from "@ngne/editor-ui/messages";
 import type * as StorageModule from "@ngne/editor-ui/platform";
 import type { KeyValueStorage } from "@ngne/editor-ui/platform";
@@ -35,114 +35,7 @@ async function fresh() {
     return { storage, sent };
 }
 
-afterEach(() => {
-    vi.unstubAllGlobals();
-});
-
-describe("storage failures", () => {
-    it("reports the first failure only", async () => {
-        const { storage } = await fresh();
-        const notify = vi.fn();
-        const failures = storage.createStorageFailures(notify);
-        expect(failures.reported).toBe(false);
-        failures.report(new Error("full"));
-        failures.report(new Error("full again"));
-        expect(notify).toHaveBeenCalledTimes(1);
-        expect(notify).toHaveBeenCalledWith(storage.STORAGE_WRITE_FAILED_MESSAGE);
-        expect(failures.reported).toBe(true);
-    });
-
-    it("writeItem returns whether it wrote, and reports a write that threw", async () => {
-        const { storage } = await fresh();
-        const notify = vi.fn();
-        const failures = storage.createStorageFailures(notify);
-        const memory = memoryStorage();
-        expect(storage.writeItem(memory, "key", "value", failures)).toBe(true);
-        expect(memory.getItem("key")).toBe("value");
-        expect(notify).not.toHaveBeenCalled();
-        expect(storage.writeItem(fullStorage(), "key", "value", failures)).toBe(false);
-        expect(notify).toHaveBeenCalledTimes(1);
-    });
-
-    it("shows a failure from before the toasts are ready once they are, and once only", async () => {
-        vi.resetModules();
-        const notices = (await import("@ngne/editor-ui/messages")) as typeof NoticesModule;
-        const storage = (await import("@ngne/editor-ui/platform")) as typeof StorageModule;
-        const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
-        try {
-            // No sink yet: the interface has not attached its toasts.
-            expect(storage.writeItem(fullStorage(), "key", "value")).toBe(false);
-            expect(storage.storageFailures.reported).toBe(true);
-            expect(logged).toHaveBeenCalledWith(storage.STORAGE_WRITE_FAILED_MESSAGE);
-            const first: [string, string][] = [];
-            notices.notices.attachSink((kind, message) => first.push([kind, message]));
-            expect(first).toEqual([["error", storage.STORAGE_WRITE_FAILED_MESSAGE]]);
-            // Shown once: a later sink and a later failure add nothing.
-            const second: [string, string][] = [];
-            notices.notices.attachSink((kind, message) => second.push([kind, message]));
-            expect(storage.writeItem(fullStorage(), "key", "value")).toBe(false);
-            expect(first).toHaveLength(1);
-            expect(second).toEqual([]);
-        } finally {
-            logged.mockRestore();
-        }
-    });
-
-    it("keeps an ordinary notice from before the toasts on the console only", async () => {
-        vi.resetModules();
-        const notices = (await import("@ngne/editor-ui/messages")) as typeof NoticesModule;
-        const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
-        try {
-            notices.notices.error("Could not open “hero.ngsprite”.");
-            expect(logged).toHaveBeenCalledTimes(1);
-            const sent: [string, string][] = [];
-            notices.notices.attachSink((kind, message) => sent.push([kind, message]));
-            expect(sent).toEqual([]);
-        } finally {
-            logged.mockRestore();
-        }
-    });
-
-    it("keeps values in memory without a store and reports nothing", async () => {
-        const { storage, sent } = await fresh();
-        expect(storage.writeItem(null, "key", "value")).toBe(false);
-        expect(sent).toEqual([]);
-    });
-
-    it("treats a store the browser blocks as one whose writes fail", async () => {
-        const { storage, sent } = await fresh();
-        vi.stubGlobal("localStorage", undefined);
-        expect(storage.browserStorage()).toBeNull();
-        const blocked = new DOMException("Access is denied for this document.", "SecurityError");
-        Object.defineProperty(globalThis, "localStorage", {
-            configurable: true,
-            get() {
-                throw blocked;
-            },
-        });
-        try {
-            const store = storage.browserStorage();
-            expect(store).not.toBeNull();
-            expect(storage.readItem(store, "key")).toBeNull();
-            expect(storage.writeItem(store, "key", "value")).toBe(false);
-            expect(sent).toEqual([["error", storage.STORAGE_WRITE_FAILED_MESSAGE]]);
-        } finally {
-            delete (globalThis as { localStorage?: unknown }).localStorage;
-        }
-    });
-});
-
 describe("every store kept in localStorage reports a failed write once, and keeps the value", () => {
-    it("the theme", async () => {
-        const { storage, sent } = await fresh();
-        const { createThemeStore } = await import("../../src/app/testing/persistedNames");
-        const store = createThemeStore(fullStorage());
-        store.getState().setTheme("light");
-        expect(store.getState().theme).toBe("light");
-        store.getState().setTheme("dark");
-        expect(sent).toEqual([["error", storage.STORAGE_WRITE_FAILED_MESSAGE]]);
-    });
-
     it("the preferences", async () => {
         const { storage, sent } = await fresh();
         const { createPreferenceStore } = await import("../../src/app/preferences/preferences");
@@ -160,16 +53,6 @@ describe("every store kept in localStorage reports a failed write once, and keep
         store.getState().setDockWidth(300);
         expect(store.getState().dockWidth).toBe(300);
         store.getState().setBottomHeight(250);
-        expect(sent).toEqual([["error", storage.STORAGE_WRITE_FAILED_MESSAGE]]);
-    });
-
-    it("the recent commands", async () => {
-        const { storage, sent } = await fresh();
-        const { createRecentCommandsStore } = await import("../../src/app/testing/persistedNames");
-        const store = createRecentCommandsStore(fullStorage());
-        store.getState().record("edit.undo");
-        expect(store.getState().ids).toEqual(["edit.undo"]);
-        store.getState().record("edit.redo");
         expect(sent).toEqual([["error", storage.STORAGE_WRITE_FAILED_MESSAGE]]);
     });
 

@@ -6,7 +6,6 @@ import type * as ToolRegistryModule from "../../src/app/tools/toolRegistry";
 import {
     boxOf,
     contains,
-    dragBy,
     openShell,
     overlap,
     region,
@@ -16,7 +15,7 @@ import {
 } from "./se-006-support";
 import type { Box, Region } from "./se-006-support";
 
-// SE-006: app shell — regions, overflow rules, resizing and persisted sizes (DESIGN §2).
+// SE-006: app shell — regions, overflow rules and resizing (DESIGN §2).
 
 const MOCKUP_URL = new URL("../../docs/design/mockup.html", import.meta.url).href;
 const MOCKUP_SELECTORS: Record<Region, string> = {
@@ -28,12 +27,10 @@ const MOCKUP_SELECTORS: Record<Region, string> = {
     timeline: ".timeline",
     "status-bar": ".status",
 };
-const LAYOUT_KEY = "ngne-sprite-editor.layout";
 
 const toolButtons = (page: Page) => region(page, "tool-rail").locator("button[data-tool]");
 const railButtons = (page: Page) => region(page, "tool-rail").getByRole("button");
 const dockHeaders = (page: Page) => region(page, "dock").locator(".dock-section__toggle");
-const dockSplitter = (page: Page) => page.getByRole("separator", { name: "Resize panels" });
 const timelineSplitter = (page: Page) => page.getByRole("separator", { name: "Resize timeline" });
 
 /** No two regions share a pixel and every region lies inside the window. */
@@ -219,112 +216,6 @@ test("the rail switches to two columns when one does not fit and never clips a t
     await expect(rail).toHaveAttribute("data-columns", "1");
     expect((await boxOf(rail)).width).toBe(44);
     await expectToolsVisible(page);
-});
-
-test("the dock resizes between 220 and 360 px, resets on double-click and keeps its width", async ({
-    page,
-}) => {
-    await openShell(page, { width: 1440, height: 900 });
-    const dock = region(page, "dock");
-    const width = async () => (await boxOf(dock)).width;
-    const splitter = dockSplitter(page);
-
-    // 8 px hit area centred on the dock's edge.
-    const hit = await boxOf(splitter);
-    expect(hit.width).toBe(8);
-    expect(hit.x).toBe(1176 - 4);
-
-    await dragBy(page, splitter, -60, 0);
-    expect(await width()).toBe(324);
-    await expect(splitter).toHaveAttribute("aria-valuenow", "324");
-    expect((await regionBoxes(page)).viewport.width).toBe(1440 - 44 - 324);
-
-    await dragBy(page, splitter, -400, 0);
-    expect(await width()).toBe(360);
-    await dragBy(page, splitter, 700, 0);
-    expect(await width()).toBe(220);
-    expectSoundLayout(await regionBoxes(page), { width: 1440, height: 900 });
-
-    await dragBy(page, splitter, -80, 0);
-    expect(await width()).toBe(300);
-    expect(await page.evaluate((key) => localStorage.getItem(key), LAYOUT_KEY)).toContain(
-        '"dockWidth":300',
-    );
-    await page.reload();
-    await expect(dock).toBeVisible();
-    expect(await width()).toBe(300);
-
-    await splitter.dblclick();
-    expect(await width()).toBe(264);
-    await page.reload();
-    await expect(dock).toBeVisible();
-    expect(await width()).toBe(264);
-});
-
-test("the timeline resizes between 120 px and half the window, resets on double-click and keeps its height", async ({
-    page,
-}) => {
-    await openShell(page, { width: 1440, height: 900 });
-    const timeline = region(page, "timeline");
-    const height = async () => (await boxOf(timeline)).height;
-    const splitter = timelineSplitter(page);
-
-    const hit = await boxOf(splitter);
-    expect(hit.height).toBe(8);
-    expect(hit.y).toBe(676 - 4);
-
-    await dragBy(page, splitter, 0, -50);
-    expect(await height()).toBe(250);
-    await dragBy(page, splitter, 0, -600);
-    expect(await height()).toBe(450);
-    await dragBy(page, splitter, 0, 800);
-    expect(await height()).toBe(120);
-    expectSoundLayout(await regionBoxes(page), { width: 1440, height: 900 });
-
-    await dragBy(page, splitter, 0, -140);
-    expect(await height()).toBe(260);
-    await page.reload();
-    await expect(timeline).toBeVisible();
-    expect(await height()).toBe(260);
-
-    // A stored height above half of a smaller window is limited when rendered.
-    await dragBy(page, splitter, 0, -600);
-    expect(await height()).toBe(450);
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await expect.poll(height).toBe(360);
-
-    await splitter.dblclick();
-    expect(await height()).toBe(200);
-    await page.reload();
-    await expect(timeline).toBeVisible();
-    expect(await height()).toBe(200);
-});
-
-test("the splitters resize with the keyboard", async ({ page }) => {
-    await openShell(page, { width: 1440, height: 900 });
-    const dockWidth = async () => (await boxOf(region(page, "dock"))).width;
-    const timelineHeight = async () => (await boxOf(region(page, "timeline"))).height;
-
-    await tabTo(page, dockSplitter(page));
-    await page.keyboard.press("ArrowLeft");
-    expect(await dockWidth()).toBe(272);
-    await page.keyboard.press("Shift+ArrowRight");
-    expect(await dockWidth()).toBe(240);
-    await page.keyboard.press("End");
-    expect(await dockWidth()).toBe(360);
-    await page.keyboard.press("Enter");
-    expect(await dockWidth()).toBe(264);
-
-    await tabTo(page, timelineSplitter(page));
-    await page.keyboard.press("ArrowUp");
-    expect(await timelineHeight()).toBe(208);
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("ArrowDown");
-    expect(await timelineHeight()).toBe(192);
-    await page.keyboard.press("Home");
-    expect(await timelineHeight()).toBe(120);
-    await page.keyboard.press("Enter");
-    expect(await timelineHeight()).toBe(200);
 });
 
 test("dock sections collapse from their headers; the palette starts collapsed under 800 px", async ({

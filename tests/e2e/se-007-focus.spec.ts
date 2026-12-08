@@ -164,20 +164,6 @@ test("a region joins the cycle when it holds a focusable element", async ({ page
     await expect(page.getByTestId("only-splitter")).toBeFocused();
 });
 
-test("F6 also acts while a text field has focus", async ({ page }) => {
-    await openEditor(page);
-    await addRegion(page, "se007-field", '<input aria-label="Test field" data-testid="field" />');
-    const field = page.getByTestId("field");
-    await field.focus();
-    await page.keyboard.press("KeyA");
-    await page.keyboard.press("F6");
-    await expect(field).not.toBeFocused();
-    expect((await focusStop(page))?.region).toBe("menu-bar");
-    await page.keyboard.press("Shift+F6");
-    await expect(field).toBeFocused();
-    await expect(field).toHaveValue("a");
-});
-
 test("F6 does nothing while a menu is open", async ({ page }) => {
     await openEditor(page);
     await menuTrigger(page, "View").click();

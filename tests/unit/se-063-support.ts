@@ -33,16 +33,36 @@ export interface DecodedGif {
     frames: DecodedGifFrame[];
 }
 
-/** Reads GIF89a bytes; throws on anything malformed or not written by a plain encoder. */
-export function decodeGif(bytes: Uint8Array): DecodedGif {
-    let at = 0;
+type ColourTable = [number, number, number][];
+
+/** What a graphic control block sets for the image after it. */
+type GifControl = Pick<DecodedGifFrame, "delay" | "disposal" | "transparentIndex">;
+
+/** The control of an image with no control block before it. */
+const NO_CONTROL: GifControl = { delay: 0, disposal: 0, transparentIndex: null };
+
+/** What the blocks read so far have set. */
+interface GifState {
+    loopCount: number | null;
+    control: GifControl;
+}
+
+/** Reads the bytes of a GIF in turn from `at`; throws at the end of the file. */
+function gifReader(bytes: Uint8Array, at: number) {
     const byte = () => {
         if (at >= bytes.length) throw new Error("decodeGif: unexpected end of the file");
         return bytes[at++]!;
     };
     const u16 = () => byte() | (byte() << 8);
-    const table = (size: number) =>
-        Array.from({ length: size }, (): [number, number, number] => [byte(), byte(), byte()]);
+    /** The colour table that follows, when `flags` say there is one. */
+    const colourTable = (flags: number): ColourTable | null =>
+        flags & 0x80
+            ? Array.from({ length: 2 << (flags & 7) }, (): [number, number, number] => [
+                  byte(),
+                  byte(),
+                  byte(),
+              ])
+            : null;
     /** The data sub-blocks that follow, concatenated. */
     const subBlocks = () => {
         const parts: number[] = [];
@@ -51,68 +71,109 @@ export function decodeGif(bytes: Uint8Array): DecodedGif {
         }
         return Uint8Array.from(parts);
     };
+    return { byte, u16, colourTable, subBlocks };
+}
 
-    const signature = String.fromCharCode(...bytes.subarray(0, 6));
+type GifReader = ReturnType<typeof gifReader>;
+
+/** Reads GIF89a bytes; throws on anything malformed or not written by a plain encoder. */
+export function decodeGif(bytes: Uint8Array): DecodedGif {
+    const signature = String.fromCodePoint(...bytes.subarray(0, 6));
     if (signature !== "GIF89a") throw new Error(`decodeGif: signature ${signature}`);
-    at = 6;
-    const width = u16();
-    const height = u16();
-    const packed = byte();
-    byte(); // background colour index
-    byte(); // pixel aspect ratio
-    const global = packed & 0x80 ? table(2 << (packed & 7)) : null;
+    const reader = gifReader(bytes, 6);
+    const width = reader.u16();
+    const height = reader.u16();
+    const packed = reader.byte();
+    reader.byte(); // background colour index
+    reader.byte(); // pixel aspect ratio
+    const global = reader.colourTable(packed);
 
-    let loopCount: number | null = null;
-    let control = { delay: 0, disposal: 0, transparentIndex: null as number | null };
+    const state: GifState = { loopCount: null, control: NO_CONTROL };
     const frames: DecodedGifFrame[] = [];
     for (;;) {
-        const introducer = byte();
+        const introducer = reader.byte();
         if (introducer === 0x3b) break;
         if (introducer === 0x21) {
-            const label = byte();
-            if (label === 0xf9) {
-                const block = subBlocks();
-                control = {
-                    disposal: (block[0]! >> 2) & 7,
-                    delay: block[1]! | (block[2]! << 8),
-                    transparentIndex: block[0]! & 1 ? block[3]! : null,
-                };
-            } else if (label === 0xff) {
-                const block = subBlocks();
-                const id = String.fromCharCode(...block.subarray(0, 11));
-                if (id === "NETSCAPE2.0" && block[11] === 1) {
-                    loopCount = block[12]! | (block[13]! << 8);
-                }
-            } else {
-                subBlocks();
-            }
-            continue;
+            readExtension(reader, state);
+        } else if (introducer === 0x2c) {
+            frames.push(readImage(reader, global, state.control));
+            state.control = NO_CONTROL;
+        } else {
+            throw new Error(`decodeGif: block 0x${introducer.toString(16)}`);
         }
-        if (introducer !== 0x2c) throw new Error(`decodeGif: block 0x${introducer.toString(16)}`);
-        const left = u16();
-        const top = u16();
-        const frameWidth = u16();
-        const frameHeight = u16();
-        const flags = byte();
-        if (flags & 0x40) throw new Error("decodeGif: interlaced frames are not read");
-        const local = flags & 0x80 ? table(2 << (flags & 7)) : null;
-        const minCodeSize = byte();
-        const indices = lzwDecode(minCodeSize, subBlocks(), frameWidth * frameHeight);
-        const used = local ?? global;
-        if (!used) throw new Error("decodeGif: a frame without a colour table");
-        frames.push({
-            left,
-            top,
-            width: frameWidth,
-            height: frameHeight,
-            ...control,
-            local: local !== null,
-            table: used,
-            indices,
-        });
-        control = { delay: 0, disposal: 0, transparentIndex: null };
     }
-    return { width, height, loopCount, frames };
+    return { width, height, loopCount: state.loopCount, frames };
+}
+
+/**
+ * Reads an extension block, after its introducer: the graphic control, the loop count, or one
+ * skipped.
+ */
+function readExtension(reader: GifReader, state: GifState): void {
+    const label = reader.byte();
+    const block = reader.subBlocks();
+    if (label === 0xf9) {
+        state.control = {
+            disposal: (block[0]! >> 2) & 7,
+            delay: block[1]! | (block[2]! << 8),
+            transparentIndex: block[0]! & 1 ? block[3]! : null,
+        };
+    } else if (label === 0xff) {
+        const id = String.fromCodePoint(...block.subarray(0, 11));
+        if (id === "NETSCAPE2.0" && block[11] === 1) {
+            state.loopCount = block[12]! | (block[13]! << 8);
+        }
+    }
+}
+
+/** Reads an image, after its separator, with the control block before it. */
+function readImage(
+    reader: GifReader,
+    global: ColourTable | null,
+    control: GifControl,
+): DecodedGifFrame {
+    const left = reader.u16();
+    const top = reader.u16();
+    const width = reader.u16();
+    const height = reader.u16();
+    const flags = reader.byte();
+    if (flags & 0x40) throw new Error("decodeGif: interlaced frames are not read");
+    const local = reader.colourTable(flags);
+    const minCodeSize = reader.byte();
+    const indices = lzwDecode(minCodeSize, reader.subBlocks(), width * height);
+    const used = local ?? global;
+    if (!used) throw new Error("decodeGif: a frame without a colour table");
+    return { left, top, width, height, ...control, local: local !== null, table: used, indices };
+}
+
+/** Reads codes of the size asked for from `data`, least significant bit first. */
+function codeReader(data: Uint8Array): (size: number) => number {
+    let bit = 0;
+    return (size) => {
+        let code = 0;
+        for (let index = 0; index < size; index++, bit++) {
+            const value = data[bit >> 3];
+            if (value === undefined) throw new Error("decodeGif: the image data ends early");
+            code |= ((value >> (bit & 7)) & 1) << index;
+        }
+        return code;
+    };
+}
+
+/** The table entry of `code`, or the entry that code adds when it is the next one. */
+function entryOf(code: number, entries: number[][], previous: number[] | null): number[] {
+    if (code < entries.length) return entries[code]!;
+    if (code === entries.length && previous) return [...previous, previous[0]!];
+    throw new Error(`decodeGif: code ${code} out of the table`);
+}
+
+/** Writes `entry` to `out` from `written`; returns the count written after it. */
+function emit(out: Uint8Array, written: number, entry: number[]): number {
+    for (const value of entry) {
+        if (written >= out.length) throw new Error("decodeGif: more pixels than the frame has");
+        out[written++] = value;
+    }
+    return written;
 }
 
 /** The GIF variant of LZW: codes read least significant bit first, growing up to 12 bits. */
@@ -129,16 +190,7 @@ function lzwDecode(minCodeSize: number, data: Uint8Array, count: number): Uint8A
     };
     reset();
     let previous: number[] | null = null;
-    let bit = 0;
-    const read = (size: number) => {
-        let code = 0;
-        for (let index = 0; index < size; index++, bit++) {
-            const value = data[bit >> 3];
-            if (value === undefined) throw new Error("decodeGif: the image data ends early");
-            code |= ((value >> (bit & 7)) & 1) << index;
-        }
-        return code;
-    };
+    const read = codeReader(data);
     for (;;) {
         const code = read(codeSize);
         if (code === clear) {
@@ -147,14 +199,8 @@ function lzwDecode(minCodeSize: number, data: Uint8Array, count: number): Uint8A
             continue;
         }
         if (code === end) break;
-        let entry: number[];
-        if (code < entries.length) entry = entries[code]!;
-        else if (code === entries.length && previous) entry = [...previous, previous[0]!];
-        else throw new Error(`decodeGif: code ${code} out of the table`);
-        for (const value of entry) {
-            if (written >= count) throw new Error("decodeGif: more pixels than the frame has");
-            out[written++] = value;
-        }
+        const entry = entryOf(code, entries, previous);
+        written = emit(out, written, entry);
         if (previous && entries.length < 4096) entries.push([...previous, entry[0]!]);
         previous = entry;
         if (entries.length === 1 << codeSize && codeSize < 12) codeSize++;
@@ -163,34 +209,44 @@ function lzwDecode(minCodeSize: number, data: Uint8Array, count: number): Uint8A
     return out;
 }
 
+/** Draws the opaque pixels of `frame` onto `canvas`, `width` pixels wide. */
+function drawFrame(canvas: Uint8ClampedArray, width: number, frame: DecodedGifFrame): void {
+    for (let y = 0; y < frame.height; y++) {
+        for (let x = 0; x < frame.width; x++) {
+            const index = frame.indices[y * frame.width + x]!;
+            if (index === frame.transparentIndex) continue;
+            const [red, green, blue] = frame.table[index]!;
+            canvas.set([red, green, blue, 255], ((frame.top + y) * width + frame.left + x) * 4);
+        }
+    }
+}
+
+/** Applies the disposal of `frame`: its area cleared (2) or as it was before it (3). */
+function disposeFrame(
+    canvas: Uint8ClampedArray,
+    before: Uint8ClampedArray,
+    width: number,
+    frame: DecodedGifFrame,
+): void {
+    if (frame.disposal !== 2 && frame.disposal !== 3) return;
+    for (let y = 0; y < frame.height; y++) {
+        for (let x = 0; x < frame.width; x++) {
+            const at = ((frame.top + y) * width + frame.left + x) * 4;
+            const restored = frame.disposal === 2 ? [0, 0, 0, 0] : before.subarray(at, at + 4);
+            canvas.set(restored, at);
+        }
+    }
+}
+
 /** The RGBA images a viewer shows, one per frame: each drawn over the last, disposal applied. */
 export function renderGif(gif: DecodedGif): Uint8ClampedArray[] {
     const canvas = new Uint8ClampedArray(gif.width * gif.height * 4);
     const shown: Uint8ClampedArray[] = [];
     for (const frame of gif.frames) {
         const before = canvas.slice();
-        for (let y = 0; y < frame.height; y++) {
-            for (let x = 0; x < frame.width; x++) {
-                const index = frame.indices[y * frame.width + x]!;
-                if (index === frame.transparentIndex) continue;
-                const [red, green, blue] = frame.table[index]!;
-                canvas.set(
-                    [red, green, blue, 255],
-                    ((frame.top + y) * gif.width + frame.left + x) * 4,
-                );
-            }
-        }
+        drawFrame(canvas, gif.width, frame);
         shown.push(canvas.slice());
-        if (frame.disposal === 2 || frame.disposal === 3) {
-            for (let y = 0; y < frame.height; y++) {
-                for (let x = 0; x < frame.width; x++) {
-                    const at = ((frame.top + y) * gif.width + frame.left + x) * 4;
-                    const restored =
-                        frame.disposal === 2 ? [0, 0, 0, 0] : before.subarray(at, at + 4);
-                    canvas.set(restored, at);
-                }
-            }
-        }
+        disposeFrame(canvas, before, gif.width, frame);
     }
     return shown;
 }

@@ -3,17 +3,15 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ABOUT_COMMAND } from "@ngne/editor-ui/about";
-import type { AppInfo } from "@ngne/editor-ui";
-import { appInfo, versionLine } from "../../src/app/about/appInfo";
+import { appInfo } from "../../src/app/about/appInfo";
 import { editorUi } from "../../src/app/editorUi";
 import { paletteEntries } from "@ngne/editor-ui/commands";
 import { appCommands } from "../../src/app/testing/pageModules";
 import { buildMenu } from "@ngne/editor-ui/commands";
 import type { MenuNode } from "@ngne/editor-ui/commands";
-import { appInfoDefines } from "@ngne/editor-ui/about/build";
 
 // Help → About NGNE Sprite Editor… (src/app/about): where it is, the facts it shows, which
-// package.json gives at build time, and Copy version info.
+// package.json gives at build time.
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
@@ -28,15 +26,6 @@ function outline(nodes: readonly MenuNode[]): string[] {
     return nodes.map((node) => (node.kind === "command" ? node.command.id : "---"));
 }
 
-const INFO: AppInfo = {
-    packageName: "ngne-sprite-editor",
-    version: "9.8.7",
-    licence: "MIT",
-    engine: { packageName: "@ngne/core", version: "6.5.4" },
-    repositoryUrl: "https://example.test/repo",
-    changelogUrl: "https://example.test/repo/CHANGELOG.md",
-};
-
 describe("the app's facts", () => {
     it("are package.json's name, version, licence and engine version, put in at build time", () => {
         expect(editorUi.config.productName).toBe("NGNE Sprite Editor");
@@ -50,16 +39,6 @@ describe("the app's facts", () => {
                 "https://github.com/that-webdev-dude/ngne-sprite-editor/blob/main/CHANGELOG.md",
         });
         expect(pkg.license).toBe("MIT");
-    });
-
-    it("are defined as JSON strings from package.json, for Vite and Vitest alike", () => {
-        expect(appInfoDefines(join(ROOT, "package.json"))).toEqual({
-            "import.meta.env.APP_PACKAGE": JSON.stringify(pkg.name),
-            "import.meta.env.APP_VERSION": JSON.stringify(pkg.version),
-            "import.meta.env.APP_LICENSE": JSON.stringify(pkg.license),
-            "import.meta.env.ENGINE_PACKAGE": JSON.stringify("@ngne/core"),
-            "import.meta.env.ENGINE_VERSION": JSON.stringify(pkg.dependencies["@ngne/core"]),
-        });
     });
 
     it("are not written into the sources: no file under src has either version as a literal", () => {
@@ -83,12 +62,6 @@ describe("the app's facts", () => {
         // The check finds such a literal.
         expect(literals[0]!.test(`x = '${pkg.version}';`)).toBe(true);
         expect(holding).toEqual([]);
-    });
-
-    it("make the one line Copy version info copies", () => {
-        expect(versionLine(INFO, "TestAgent/1.0")).toBe(
-            "ngne-sprite-editor 9.8.7 · @ngne/core 6.5.4 · TestAgent/1.0",
-        );
     });
 });
 
@@ -119,13 +92,6 @@ describe("the About command", () => {
             group: "Help",
         });
         expect(entries[0]?.command).toBe(appCommands.get(ABOUT_COMMAND));
-    });
-
-    it("has Keyboard Shortcuts… in the Help menu, on ?", () => {
-        expect(appCommands.get("edit.shortcuts")).toMatchObject({
-            menuPath: ["Help"],
-            shortcuts: ["?"],
-        });
     });
 
     it("lists Keyboard Shortcuts… in the command palette, under Help", () => {

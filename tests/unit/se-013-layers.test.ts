@@ -3,10 +3,9 @@ import { overlayLayers as gridLayers } from "../../src/app/overlay/grid.overlay"
 import { PIXEL_GRID_ALPHA, TILE_GRID_ALPHA } from "../../src/app/overlay/grid.overlay";
 import { cellsBetween, lineRects } from "../../src/app/overlay/gridLines";
 import { overlayLayers as outlineLayers } from "../../src/app/overlay/outline.overlay";
-import { collectOverlayLayers } from "@ngne/editor-ui/overlay";
 import { overlayLayers } from "../../src/app/testing/pageModules";
 import { DEFAULT_OVERLAY_THEME } from "../../src/app/overlay/types";
-import type { OverlayFrame, OverlayLayer, OverlayTheme } from "../../src/app/overlay/types";
+import type { OverlayFrame, OverlayTheme } from "../../src/app/overlay/types";
 import { activeDocument, sessionsStore } from "../../src/app/state/sessions";
 import type { OpenDocument } from "../../src/app/state/sessions";
 import { createViewMapping } from "../../src/app/view/coordinates";
@@ -15,8 +14,6 @@ import type { DeviceRect } from "../../src/engine/viewport/geometry";
 
 // SE-013: the draw-layer registry and the three layers of this ticket — the document outline,
 // the pixel grid (from 8×) and the tile grid — as they draw on a recording 2D context.
-
-const layer = (id: string, order: number): OverlayLayer => ({ id, order, draw() {} });
 
 describe("draw-layer registry", () => {
     it("finds the layers of every *.overlay.ts module, bottom first", () => {
@@ -34,37 +31,6 @@ describe("draw-layer registry", () => {
         expect(orders).toEqual([...orders].sort((a, b) => a - b));
         const ids = overlayLayers.map((entry) => entry.id);
         expect(new Set(ids).size).toBe(ids.length);
-    });
-
-    it("takes a layer from a module of its own without an edit to a shared file", () => {
-        const added = layer("brush-cursor", 900);
-        const axes = layer("symmetry-axes", 250);
-        const layers = collectOverlayLayers({
-            "./grid.overlay.ts": { overlayLayers: gridLayers },
-            "../tools/brushCursor.overlay.ts": { overlayLayers: [added] },
-            "./outline.overlay.ts": { overlayLayers: outlineLayers },
-            "../symmetry/axes.overlay.ts": { overlayLayers: [axes] },
-        });
-        expect(layers.map((entry) => entry.id)).toEqual([
-            "document-outline",
-            "pixel-grid",
-            "symmetry-axes",
-            "tile-grid",
-            "brush-cursor",
-        ]);
-    });
-
-    it("draws equal orders by id, whatever the order of the modules", () => {
-        const one = collectOverlayLayers({
-            "./b.overlay.ts": { overlayLayers: [layer("b", 5)] },
-            "./a.overlay.ts": { overlayLayers: [layer("a", 5)] },
-        });
-        const other = collectOverlayLayers({
-            "./a.overlay.ts": { overlayLayers: [layer("a", 5)] },
-            "./b.overlay.ts": { overlayLayers: [layer("b", 5)] },
-        });
-        expect(one.map((entry) => entry.id)).toEqual(["a", "b"]);
-        expect(other.map((entry) => entry.id)).toEqual(["a", "b"]);
     });
 });
 

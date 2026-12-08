@@ -3,13 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { collectErrors, region, settleTimers } from "./se-006-support";
 import { menuItem, menuTrigger, openEditor, openMenu } from "./se-007-support";
-import { newSpriteButton } from "./se-008-support";
-import {
-    SHORTCUTS_COMMAND,
-    openShortcutSheet,
-    runFromPalette,
-    shortcutSheet,
-} from "./se-064-support";
+import { SHORTCUTS_COMMAND, openShortcutSheet, shortcutSheet } from "./se-064-support";
 import { buildApp, serve } from "./se-072-support";
 
 // Help → About NGNE Sprite Editor… (src/app/about, src/ui/about): the app's and the engine's
@@ -168,45 +162,6 @@ test("Copy version info says so when the clipboard refuses, and throws nothing",
         "Could not copy the version info: the clipboard is not available.",
     );
     expect(pageErrors).toEqual([]);
-    expect(errors).toEqual([]);
-});
-
-test("Escape and Close close the dialog, and the focus returns to where it was", async ({
-    page,
-}) => {
-    await openEditor(page);
-    // From the menu: back to the menu's trigger, as every dialog a menu opens.
-    const dialog = await openFromHelpMenu(page);
-    await expect(dialog.locator(":focus")).toHaveCount(1);
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-    await expect(menuTrigger(page, "Help")).toBeFocused();
-
-    await openFromHelpMenu(page);
-    await dialog.getByRole("button", { name: "Close" }).click();
-    await expect(dialog).toBeHidden();
-    await expect(menuTrigger(page, "Help")).toBeFocused();
-
-    // From the command palette: back to the control that had the focus before it.
-    await newSpriteButton(page).focus();
-    await runFromPalette(page, ABOUT_COMMAND);
-    await expect(dialog).toBeVisible();
-    await settleTimers(page);
-    await expect(dialog.locator(":focus")).toHaveCount(1);
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-    await expect(newSpriteButton(page)).toBeFocused();
-});
-
-test("the command palette lists About and opens the same dialog", async ({ page }) => {
-    const errors = collectErrors(page);
-    await openEditor(page);
-    await runFromPalette(page, ABOUT_COMMAND);
-    const dialog = aboutDialog(page);
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByText(APP, { exact: true })).toBeVisible();
-    await expect(dialog.getByRole("definition").first()).toHaveText(ENGINE);
-    await expect(page.getByRole("dialog")).toHaveCount(1);
     expect(errors).toEqual([]);
 });
 

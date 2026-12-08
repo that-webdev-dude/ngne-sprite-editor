@@ -34,8 +34,8 @@ export async function boxOf(locator: Locator): Promise<Box> {
 }
 
 export async function regionBoxes(page: Page): Promise<Record<Region, Box>> {
-    const entries = [];
-    for (const id of REGIONS) entries.push([id, await boxOf(region(page, id))] as const);
+    const boxes = await Promise.all(REGIONS.map((id) => boxOf(region(page, id))));
+    const entries = REGIONS.map((id, index) => [id, boxes[index]] as const);
     return Object.fromEntries(entries) as Record<Region, Box>;
 }
 
@@ -95,7 +95,6 @@ export function collectErrors(page: Page): string[] {
     return errors;
 }
 
-/** Drags with the mouse from the centre of `handle` by the given offset. */
 /**
  * Lets the timers the page has already queued run. Radix registers its outside-press listener
  * one timer after a layer opens; a pointer press sent before that is not seen.
@@ -113,15 +112,4 @@ export async function arrowToRadio(page: Page, key: string, target: Locator): Pr
     await page.keyboard.down(key);
     await expect(target).toBeChecked();
     await page.keyboard.up(key);
-}
-
-export async function dragBy(page: Page, handle: Locator, dx: number, dy: number) {
-    const box = await boxOf(handle);
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height / 2;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x + dx / 2, y + dy / 2);
-    await page.mouse.move(x + dx, y + dy);
-    await page.mouse.up();
 }

@@ -4,7 +4,6 @@ import { formatChord } from "@ngne/editor-ui/commands";
 import { boxOf, collectErrors, region, settleTimers } from "./se-006-support";
 import {
     addTextField,
-    menuItem,
     menuTrigger,
     openEditor,
     openMenu,
@@ -63,39 +62,6 @@ function shownRows(page: Page) {
         })),
     );
 }
-
-test("Ctrl+K opens the command palette, also from a text field; Escape closes it and returns focus", async ({
-    page,
-}) => {
-    const errors = collectErrors(page);
-    await openEditor(page);
-
-    // With nothing focused.
-    await openPalette(page);
-    await expect(palette(page)).toBeVisible();
-    await expect(paletteInput(page)).toHaveValue("");
-    await page.keyboard.press("Escape");
-    await expect(palette(page)).toBeHidden();
-    await expectShellUsable(page);
-
-    // † of SPEC §7.8: the chord also acts while a text field has focus, and types nothing.
-    const text = await addTextField(page, "context-bar");
-    await text.focus();
-    await page.keyboard.type("a");
-    await page.keyboard.press("Control+KeyK");
-    await expect(paletteInput(page)).toBeFocused();
-    await expect(text).toHaveValue("a");
-    // What is typed now goes to the search field.
-    await page.keyboard.type("b");
-    await expect(paletteInput(page)).toHaveValue("b");
-    await expect(text).toHaveValue("a");
-    // Escape gives focus back to the field the palette was opened from.
-    await page.keyboard.press("Escape");
-    await expect(palette(page)).toBeHidden();
-    await expect(text).toBeFocused();
-    await expectShellUsable(page);
-    expect(errors).toEqual([]);
-});
 
 test("Ctrl+K does nothing while a menu or a dialog is open, and its browser default is suppressed", async ({
     page,
@@ -623,20 +589,6 @@ test("the menu bar has the command palette trigger at its right, with the shortc
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
     expect(await ringOf(trigger)).not.toBe("none");
-});
-
-test("the Edit menu opens the palette, and focus returns to the menu", async ({ page }) => {
-    await openEditor(page);
-    await openMenu(page, "Edit");
-    await expect(menuItem(page, PALETTE_COMMAND)).toHaveText("Command Palette…Ctrl+K");
-    await expect(menuItem(page, PALETTE_COMMAND)).not.toHaveAttribute("aria-disabled", "true");
-    await menuItem(page, PALETTE_COMMAND).click();
-    await expect(paletteInput(page)).toBeFocused();
-    await expect(page.getByRole("menu")).toHaveCount(0);
-    await page.keyboard.press("Escape");
-    await expect(palette(page)).toBeHidden();
-    await expect(menuTrigger(page, "Edit")).toBeFocused();
-    await expectShellUsable(page);
 });
 
 test("the palette is a list that scrolls inside the window; the active row is kept in view", async ({

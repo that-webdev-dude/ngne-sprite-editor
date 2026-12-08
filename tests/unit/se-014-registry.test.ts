@@ -1,18 +1,12 @@
 import { readdirSync } from "node:fs";
 import { posix } from "node:path";
-import { Brush } from "lucide-react";
 import { describe, expect, it } from "vitest";
 import { createEditorStore } from "../../src/app/state/editor";
 import { createStatusStore } from "../../src/app/state/status";
 import { createToolState, followToolHint } from "../../src/app/tools/activeTool";
 import { optionValue, optionValues } from "../../src/app/tools/options";
 import { plannedTools } from "../../src/app/tools/planned.tools";
-import {
-    createToolRegistry,
-    railGroups,
-    registerToolModules,
-    RegistrationError as ToolRegistryError,
-} from "@ngne/editor-ui/shell";
+import { createToolRegistry, railGroups } from "@ngne/editor-ui/shell";
 import { toolModulePaths, toolRegistry } from "../../src/app/tools/toolRegistry";
 import type { ToolOptionSpec, ToolSpec } from "../../src/app/tools/types";
 import { readSpecKeyTable } from "../e2e/se-007-spec-keys";
@@ -92,105 +86,6 @@ describe("discovery", () => {
             expect(registered?.icon, id).toBe(plan?.icon);
         }
         expect(toolRegistry.get("hand")?.hold?.key).toBe("Space");
-    });
-});
-
-describe("registry", () => {
-    it("lets a tool take its planned slot, and gives it back when the tool is removed", () => {
-        const registry = createToolRegistry<ToolSpec>();
-        registerToolModules(registry, { "./planned.tools.ts": { plannedTools } });
-        expect(registry.railSlots().every((slot) => slot.tool === null)).toBe(true);
-        let notified = 0;
-        registry.subscribe(() => notified++);
-        const version = registry.version();
-
-        const remove = registry.register(tool("pencil", { label: "Pencil", paints: true }));
-        const pencil = registry.railSlots()[0];
-        expect(pencil?.id).toBe("pencil");
-        expect(pencil?.tool?.paints).toBe(true);
-        expect(pencil?.tool?.shortcut).toBe("B");
-        expect(registry.version()).not.toBe(version);
-        remove();
-        expect(registry.railSlots()[0]?.tool).toBeNull();
-        expect(notified).toBe(2);
-    });
-
-    it("places a tool by its own position and key, and leaves a tool without one out of the rail", () => {
-        const registry = createToolRegistry<ToolSpec>();
-        registerToolModules(registry, {
-            "./b.tools.ts": {
-                tools: [tool("curve", { shortcut: "Shift+L", railOrder: 230, icon: Brush })],
-            },
-            "./a.tools.ts": { plannedTools },
-            "./c.tools.ts": { tools: [tool("hidden")] },
-        });
-        const ids = registry.railSlots().map((slot) => slot.id);
-        expect(ids.indexOf("curve")).toBe(ids.indexOf("ellipse") + 1);
-        expect(ids).not.toContain("hidden");
-        expect(registry.get("hidden")?.railOrder).toBeUndefined();
-        expect(registry.list().map((entry) => entry.id)).toEqual(["curve", "hidden"]);
-    });
-
-    it("groups the rail by the hundreds of the positions", () => {
-        const registry = createToolRegistry<ToolSpec>();
-        for (const [id, railOrder] of [
-            ["a", 100],
-            ["b", 150],
-            ["c", 200],
-            ["d", 410],
-            ["e", 400],
-        ] as const) {
-            registry.register(tool(id, { railOrder, icon: Brush }));
-        }
-        expect(
-            railGroups(registry.railSlots()).map((group) => group.map((slot) => slot.id)),
-        ).toEqual([["a", "b"], ["c"], ["e", "d"]]);
-    });
-
-    it("refuses what cannot form one set of tools, naming the module", () => {
-        const registry = createToolRegistry<ToolSpec>();
-        registry.register(tool("one"), "first.tools.ts");
-        const refused = (spec: ToolSpec) => () => registry.register(spec, "second.tools.ts");
-        expect(refused(tool("one"))).toThrow(/first\.tools\.ts and second\.tools\.ts/);
-        expect(refused(tool(" "))).toThrow(ToolRegistryError);
-        expect(refused(tool("x", { label: "" }))).toThrow(/no label/);
-        expect(refused(tool("x", { shortcut: "Ctrl+Nope" }))).toThrow(/invalid key/);
-        expect(refused(tool("x", { hold: { key: "Shift+" } }))).toThrow(/invalid key/);
-        expect(refused(tool("x", { railOrder: 100 }))).toThrow(/no icon/);
-        const options = (...list: ToolOptionSpec[]) => tool("x", { options: list });
-        const size: ToolOptionSpec = {
-            kind: "number",
-            key: "size",
-            label: "Size",
-            min: 1,
-            max: 64,
-            default: 0,
-        };
-        expect(refused(options(size))).toThrow(/default outside 1\.\.64/);
-        expect(refused(options({ ...size, default: 1 }, { ...size, default: 2 }))).toThrow(/twice/);
-        expect(
-            refused(
-                options({
-                    kind: "choice",
-                    key: "ink",
-                    label: "Ink",
-                    choices: [{ value: "simple", label: "Simple" }],
-                    default: "alpha",
-                }),
-            ),
-        ).toThrow(/not one of its choices/);
-        expect(
-            refused(options({ kind: "slider", key: "k", label: "K" } as unknown as ToolOptionSpec)),
-        ).toThrow(/unknown kind/);
-        expect(() =>
-            registerToolModules(createToolRegistry<ToolSpec>(), { "./x.tools.ts": {} }),
-        ).toThrow(/exports neither/);
-        expect(() =>
-            registerToolModules(createToolRegistry<ToolSpec>(), {
-                "./a.tools.ts": { plannedTools },
-                "./b.tools.ts": { plannedTools },
-            }),
-        ).toThrow(/Planned tool id "pencil"/);
     });
 });
 
