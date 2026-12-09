@@ -174,7 +174,7 @@ test("at 1280×720 every tool button is visible, every dock header is reachable 
     expectSoundLayout(await regionBoxes(page), { width: 1280, height: 720 });
 });
 
-test("the rail switches to two columns when one does not fit and never clips a tool", async ({
+test("the rail keeps one column at 1280×720 at any timeline height and never clips a tool", async ({
     page,
 }) => {
     await openShell(page, { width: 1280, height: 720 });

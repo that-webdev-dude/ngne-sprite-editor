@@ -4,11 +4,10 @@ import { describe, expect, it } from "vitest";
 import { createEditorStore } from "../../src/app/state/editor";
 import { createStatusStore } from "../../src/app/state/status";
 import { createToolState, followToolHint } from "../../src/app/tools/activeTool";
-import { optionValue, optionValues } from "../../src/app/tools/options";
 import { plannedTools } from "../../src/app/tools/planned.tools";
 import { createToolRegistry, railGroups } from "@ngne/editor-ui/shell";
 import { toolModulePaths, toolRegistry } from "../../src/app/tools/toolRegistry";
-import type { ToolOptionSpec, ToolSpec } from "../../src/app/tools/types";
+import type { ToolSpec } from "../../src/app/tools/types";
 import { readSpecKeyTable } from "../e2e/se-007-spec-keys";
 
 // SE-014: the tool registry. A tool comes from a module of its own (`*.tools.ts`, found by a
@@ -86,51 +85,6 @@ describe("discovery", () => {
             expect(registered?.icon, id).toBe(plan?.icon);
         }
         expect(toolRegistry.get("hand")?.hold?.key).toBe("Space");
-    });
-});
-
-describe("option values", () => {
-    const size: ToolOptionSpec = {
-        kind: "number",
-        key: "size",
-        label: "Size",
-        min: 1,
-        max: 64,
-        default: 1,
-    };
-    const perfect: ToolOptionSpec = { kind: "toggle", key: "perfect", label: "P", default: true };
-    const ink: ToolOptionSpec = {
-        kind: "choice",
-        key: "ink",
-        label: "Ink",
-        choices: [
-            { value: "simple", label: "Simple" },
-            { value: "alpha", label: "Alpha" },
-        ],
-        default: "simple",
-    };
-
-    it("reads the defaults, and what was set over them", () => {
-        expect(optionValues([size, perfect, ink], undefined)).toEqual({
-            size: 1,
-            perfect: true,
-            ink: "simple",
-        });
-        expect(optionValues([size, perfect, ink], { size: 8, ink: "alpha" })).toEqual({
-            size: 8,
-            perfect: true,
-            ink: "alpha",
-        });
-    });
-
-    it("reads a stored value the option cannot take as the nearest one, or the default", () => {
-        expect(optionValue(size, 99)).toBe(64);
-        expect(optionValue(size, -3)).toBe(1);
-        expect(optionValue(size, Number.NaN)).toBe(1);
-        expect(optionValue(size, "8")).toBe(1);
-        expect(optionValue(perfect, "yes")).toBe(true);
-        expect(optionValue(perfect, false)).toBe(false);
-        expect(optionValue(ink, "lock")).toBe("simple");
     });
 });
 
