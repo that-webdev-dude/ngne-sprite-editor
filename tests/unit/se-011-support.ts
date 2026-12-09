@@ -1,10 +1,16 @@
-import type { TextureSampling, TextureTarget } from "../../src/engine/UploadQueue";
+import type {
+    RawPixels,
+    TextureRegion,
+    TextureSampling,
+    TextureTarget,
+} from "../../src/engine/UploadQueue";
 import type {
     ViewportChecker,
     ViewportDocument,
     ViewportPort,
     ViewportView,
 } from "../../src/engine/viewport/types";
+import type { Scene } from "../../src/engine/viewport/viewportSlots";
 
 // Shared by the SE-011 unit tests: stand-ins for the renderer and the viewport.
 
@@ -26,25 +32,60 @@ export function bitmap(label: string): FakeBitmap & ImageBitmap {
     return fake as FakeBitmap & ImageBitmap;
 }
 
-/** One `texture()` call a test settles by hand. */
+/**
+ * One upload call a test settles by hand: `texture()` with a bitmap, or `updateTexture()` with
+ * raw pixels (issue #9), whose `source` is named by the renderer's `label`.
+ */
 export interface TextureCall {
+    kind: "texture" | "update";
     id: string;
     source: FakeBitmap;
     signal: AbortSignal | undefined;
-    /** The sampling the call registers the texture with; undefined for NGNE's default. */
+    /**
+     * The sampling the texture is registered with: that of the `texture()` call, or of the
+     * `createTexture` an update writes into. Undefined for NGNE's default.
+     */
     sampling: TextureSampling | undefined;
+    /** An update's region; undefined for `texture()`. */
+    region?: TextureRegion;
+    /** An update's pixels; undefined for `texture()`. */
+    pixels?: RawPixels;
     resolve(): void;
     reject(error: unknown): void;
 }
 
-/** A renderer whose uploads stay in flight until the test resolves or rejects them. */
+/** A `createTexture` call: it resolves at once unless the renderer is told otherwise. */
+export interface CreateCall {
+    id: string;
+    width: number;
+    height: number;
+    sampling: TextureSampling | undefined;
+}
+
+/** What the fake holds for an ID, as NGNE would. */
+type Registration =
+    | { kind: "snapshot" }
+    | { kind: "editable"; width: number; height: number; sampling: TextureSampling | undefined };
+
+/**
+ * A renderer whose uploads stay in flight until the test resolves or rejects them. It keeps
+ * NGNE's rules for editable textures (browser and presentation contract): `createTexture`
+ * needs an ID that holds nothing, `updateTexture` one made by `createTexture`, with a region
+ * inside both images; a call that breaks one rejects, as NGNE does.
+ */
 export class FakeRenderer implements TextureTarget {
     readonly calls: TextureCall[] = [];
+    /** `createTexture` calls, in order. */
+    readonly created: CreateCall[] = [];
+    /** What each ID holds now. */
+    readonly registered = new Map<string, Registration>();
     /** False: an aborted call stays in flight until the test settles it. */
     readonly #rejectsOnAbort: boolean;
+    readonly #label: (pixels: RawPixels) => string;
 
-    constructor(options: { rejectsOnAbort?: boolean } = {}) {
+    constructor(options: { rejectsOnAbort?: boolean; label?: (pixels: RawPixels) => string } = {}) {
         this.#rejectsOnAbort = options.rejectsOnAbort ?? true;
+        this.#label = options.label ?? ((pixels) => `${pixels.width}x${pixels.height}`);
     }
 
     texture(
@@ -53,19 +94,81 @@ export class FakeRenderer implements TextureTarget {
         signal?: AbortSignal,
         sampling?: TextureSampling,
     ): Promise<void> {
-        return new Promise((resolve, reject) => {
-            const call: TextureCall = {
+        return this.#call(
+            { kind: "texture", id, source: source as unknown as FakeBitmap, signal, sampling },
+            () => {
+                if (!signal?.aborted) this.registered.set(id, { kind: "snapshot" });
+            },
+        );
+    }
+
+    createTexture(
+        id: string,
+        width: number,
+        height: number,
+        signal?: AbortSignal,
+        sampling?: TextureSampling,
+    ): Promise<void> {
+        this.created.push({ id, width, height, sampling });
+        if (signal?.aborted) return Promise.reject(new DOMException("aborted", "AbortError"));
+        if (this.registered.has(id)) {
+            return Promise.reject(new Error(`Texture ID is reserved or already registered: ${id}`));
+        }
+        this.registered.set(id, { kind: "editable", width, height, sampling });
+        return Promise.resolve();
+    }
+
+    updateTexture(
+        id: string,
+        source: RawPixels,
+        region: TextureRegion,
+        signal?: AbortSignal,
+    ): Promise<void> {
+        const held = this.registered.get(id);
+        if (held?.kind !== "editable") {
+            return Promise.reject(
+                new Error(`Texture update requires a createTexture registration: ${id}`),
+            );
+        }
+        const { sourceX, sourceY, width, height, destinationX, destinationY } = region;
+        const fits =
+            sourceX >= 0 &&
+            sourceY >= 0 &&
+            width > 0 &&
+            height > 0 &&
+            sourceX + width <= source.width &&
+            sourceY + height <= source.height &&
+            destinationX + width <= held.width &&
+            destinationY + height <= held.height &&
+            source.data.length === source.width * source.height * 4;
+        if (!fits) return Promise.reject(new Error("Invalid texture update region"));
+        return this.#call(
+            {
+                kind: "update",
                 id,
-                source: source as unknown as FakeBitmap,
+                source: bitmap(this.#label(source)),
                 signal,
-                sampling,
-                resolve,
+                sampling: held.sampling,
+                region: { ...region },
+                pixels: source,
+            },
+            () => undefined,
+        );
+    }
+
+    #call(call: Omit<TextureCall, "resolve" | "reject">, onResolve: () => void): Promise<void> {
+        return new Promise((resolve, reject) => {
+            this.calls.push({
+                ...call,
+                resolve: () => {
+                    onResolve();
+                    resolve();
+                },
                 reject,
-            };
-            this.calls.push(call);
+            });
             // As NGNE does: an abort rejects the call.
             if (this.#rejectsOnAbort) {
-                signal?.addEventListener("abort", () =>
+                call.signal?.addEventListener("abort", () =>
                     reject(new DOMException("aborted", "AbortError")),
                 );
             }
@@ -80,6 +183,7 @@ export class FakeRenderer implements TextureTarget {
     releaseTexture(id: string): void {
         if (this.releaseThrows) throw this.releaseThrows;
         this.released.push(id);
+        this.registered.delete(id);
     }
 
     /** The call in flight for a slot. */
@@ -88,6 +192,18 @@ export class FakeRenderer implements TextureTarget {
         if (!call) throw new Error(`No texture() call for ${id}`);
         return call;
     }
+}
+
+/** A scene with no document yet, at `scale`, on a 2 px checker of 0x111111 and 0x222222. */
+export function testScene(scale = 2): Scene {
+    return {
+        document: null,
+        epoch: 0,
+        current: null,
+        view: { scale, originX: 10, originY: 20 },
+        checker: { a: 0x111111, b: 0x222222, size: 2 },
+        background: 0,
+    };
 }
 
 /** Lets every microtask and promise reaction queued so far run. */

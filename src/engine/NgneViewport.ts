@@ -3,7 +3,7 @@ import type {
     RendererResourceInspection,
     RendererStatus,
 } from "@ngne/core";
-import type { TiledMode } from "../core/model";
+import type { Rect, TiledMode } from "../core/model";
 import { readCanvas } from "./testing/readCanvas";
 import { consoleError, oncePerMessage, viewportDiagnostic } from "./viewport/diagnostics";
 import { backingSize } from "./viewport/geometry";
@@ -63,7 +63,10 @@ export interface NgneViewportOptions {
 export interface ViewportProbe {
     /** Frames submitted to NGNE by the viewport since it was created. */
     readonly submittedFrames: number;
-    /** `texture()` calls made by the viewport since it was created. */
+    /**
+     * Upload calls made by the viewport since it was created: `texture()` (the checker, the
+     * references) and `updateTexture()` (frames and `ed:play`, raw; issue #9).
+     */
     readonly textureCalls: number;
     /** Renderers alive in the page: created by any viewport and not disposed. */
     readonly liveRenderers: number;
@@ -107,6 +110,13 @@ export interface ViewportProbe {
     onFrame: ((read: () => ImageData) => void) | null;
     /** While set, the upload of a slot starts when the promise it returns has resolved. */
     uploadGate: ((slot: string) => Promise<void>) | null;
+    /** Called right before each upload call counted in `textureCalls`, with its slot. */
+    onUpload: ((slot: string) => void) | null;
+    /**
+     * Raw uploads of the renderer on screen (issue #9): `updateTexture` calls, those of them
+     * that sent a region, and editable textures made.
+     */
+    readonly rawUploads: { updates: number; regions: number; created: number } | null;
 }
 
 /** Renderers created and not disposed, in the whole page. */
@@ -208,8 +218,8 @@ export class NgneViewport implements ViewportPort {
         this.#markDirty();
     }
 
-    invalidate(keys: readonly string[] | "all"): void {
-        for (const instance of this.#instances()) instance.slots.invalidate(keys);
+    invalidate(keys: readonly string[] | "all", region?: Rect): void {
+        for (const instance of this.#instances()) instance.slots.invalidate(keys, region);
     }
 
     setView(view: ViewportView): void {
@@ -458,8 +468,9 @@ export class NgneViewport implements ViewportPort {
                 this.#scene,
                 this.#stage,
                 {
-                    onTexture: () => {
+                    onTexture: (slot) => {
                         this.#textureCalls++;
+                        this.probe.onUpload?.(slot);
                     },
                     onChange: () => this.#markDirty(),
                     onError: (error) => this.#report(error),
@@ -603,6 +614,7 @@ export class NgneViewport implements ViewportPort {
             {
                 onFrame: null,
                 uploadGate: null,
+                onUpload: null,
                 readCanvas: () => {
                     const live = this.#live;
                     if (!live || live.status !== "ready") return null;
@@ -628,6 +640,12 @@ export class NgneViewport implements ViewportPort {
                         !this.#live.slots.references.waiting,
                 ),
                 slots: read(() => this.#live?.slots.shownKeys() ?? []),
+                rawUploads: read(() => {
+                    const stats = this.#live?.slots.queue.stats;
+                    if (!stats) return null;
+                    const { updates, regions, created } = stats;
+                    return { updates, regions, created };
+                }),
                 references: read(() => this.#live?.slots.references.shown() ?? []),
                 referenceSources: read(() => this.#referenceSources.size),
                 onion: read(() =>

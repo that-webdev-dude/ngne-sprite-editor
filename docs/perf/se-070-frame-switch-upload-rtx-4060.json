@@ -4,25 +4,27 @@
     "measurement": "Frame switch to a frame not in the viewport's slot cache (ArrowRight on the viewport) on the reference document (256×256, 8 layers, 64 frames), Chrome on RTX 4060: the key's timeStamp to the submit of the frame showing the new frame.",
     "statistic": "larger of two p95s: the first sweep (63 switches, composites built) and the later sweeps (126, composites cached)",
     "budgetMs": 50,
-    "resultMs": 12.199999988079071,
+    "resultMs": 22.299999998882413,
     "details": {
         "firstSweep": {
             "count": 63,
-            "medianMs": 6.6,
-            "p95Ms": 12.2,
-            "maxMs": 31.2
+            "medianMs": 6.3,
+            "p95Ms": 22.3,
+            "maxMs": 44.2
         },
         "laterSweeps": {
             "count": 126,
-            "medianMs": 6.2,
-            "p95Ms": 12.2,
-            "maxMs": 29.4
+            "medianMs": 5.5,
+            "p95Ms": 12,
+            "maxMs": 23.8
         },
         "animationFramesToSubmit": {
-            "1": 129,
-            "2": 54,
-            "3": 4,
-            "4": 2
+            "1": 131,
+            "2": 51,
+            "3": 3,
+            "4": 2,
+            "5": 1,
+            "6": 1
         },
         "uploadsPerSwitch": {
             "1": 189
@@ -32,15 +34,15 @@
         "devicePixelRatio": 1,
         "window": "1920×1080 CSS px",
         "adapter": "nvidia / lovelace ()",
-        "chrome": "158.0.8127.38, new headless, --force-color-profile=srgb --force-high-performance-gpu --force-device-scale-factor=1"
+        "chrome": "158.0.8127.108, new headless, --force-color-profile=srgb --force-high-performance-gpu --force-device-scale-factor=1"
     },
     "pass": true,
     "environment": {
         "node": "v24.15.0",
-        "platform": "win32 10.0.26200",
+        "platform": "win32 10.0.26300",
         "cpu": "12th Gen Intel(R) Core(TM) i7-12650H",
         "cores": 16,
         "memoryGb": 16
     },
-    "date": "2026-11-26T21:17:00.623Z"
+    "date": "2026-12-09T21:37:59.932Z"
 }

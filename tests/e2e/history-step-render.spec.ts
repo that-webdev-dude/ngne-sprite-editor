@@ -11,7 +11,10 @@ import { openDocument, openViewportEditor, paint, pattern, settle } from "./se-0
 interface Recorded {
     /** Times of the React commits after the step, in ms from its start. */
     commits: number[];
-    /** Time of the first `createImageBitmap` call after the step (the upload's start). */
+    /**
+     * Time of the viewport's first upload call after the step (the upload's start): an
+     * `updateTexture` of raw pixels since issue #9, a `createImageBitmap` before.
+     */
     upload: number | null;
 }
 
@@ -21,17 +24,13 @@ declare global {
     }
 }
 
-/** Records React commits (through the developer tools hook) and bitmap uploads once armed. */
+/**
+ * Records React commits (through the developer tools hook) once armed; the viewport's uploads
+ * are recorded through its probe (`onUpload`), set once it is mounted.
+ */
 function installRecorder() {
     const probe = { armed: false, start: 0, recorded: { commits: [], upload: null } as Recorded };
     window.__renderProbe = probe;
-    const createBitmap = window.createImageBitmap.bind(window);
-    window.createImageBitmap = ((...args: Parameters<typeof createImageBitmap>) => {
-        if (probe.armed && probe.recorded.upload === null) {
-            probe.recorded.upload = performance.now() - probe.start;
-        }
-        return createBitmap(...args);
-    }) as typeof createImageBitmap;
     (window as unknown as Record<string, unknown>).__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
         supportsFiber: true,
         renderers: new Map(),
@@ -70,6 +69,11 @@ test("an undo that changes nothing outside the viewport renders no component bef
         () =>
             new Promise<Recorded>((resolve, reject) => {
                 const probe = window.__renderProbe!;
+                window.__ngneTest!.viewport!.onUpload = () => {
+                    if (probe.armed && probe.recorded.upload === null) {
+                        probe.recorded.upload = performance.now() - probe.start;
+                    }
+                };
                 const undo = window.__ngneTest!.commands.get("edit.undo");
                 if (!undo?.enabled()) {
                     reject(new Error("edit.undo is not enabled"));

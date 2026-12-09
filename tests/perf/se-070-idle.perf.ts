@@ -31,7 +31,7 @@ import {
 // with the preview expanded. Once the viewport is at rest and two seconds more have passed,
 // two windows of 10 s each: the pointer outside the viewport, then resting on the canvas
 // after one move onto it (the brush cursor is the overlay's, SPEC §6.4). In each window the
-// page counts the viewport's submitted frames (`probe.submittedFrames`), its `texture()`
+// page counts the viewport's submitted frames (`probe.submittedFrames`), its upload
 // calls, the preview's rendered frames and its own animation frames; a window without about
 // 60 animation frames per second of the page (fewer than 20) fails the run: the page was not
 // running, and so does a view change afterwards that submits no frame (the counter must count).

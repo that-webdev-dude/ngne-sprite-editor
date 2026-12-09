@@ -39,7 +39,7 @@ is on the CPU.
 
 - **Stroke validity.** A stroke record (`se-015`, `se-062`) is valid only with the usual number
   of frames submitted during the 6 s stroke (`details.continuousStroke.framesSubmitted`: about
-  740 on Intel UHD, 650–700 on RTX 4060), and only when an unrecorded run right after it agrees
+  740 on Intel UHD, 650–730 on RTX 4060 (about 730 since issue #9)), and only when an unrecorded run right after it agrees
   within a few milliseconds: the machine can slow down for part of a run, which the frame count
   does not show. `PERF_ECHO=off` measures without the stroke echo and writes a `-no-echo`
   record; the baseline has none.

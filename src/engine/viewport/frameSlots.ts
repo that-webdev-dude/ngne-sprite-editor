@@ -180,6 +180,33 @@ export class FrameSlots {
         state.used = 0;
     }
 
+    /**
+     * Gives up the reservation of `slot` and keeps what it shows: its key is loaded into
+     * another slot, at another size (issue #9: an editable texture has a fixed size), and the
+     * image the slot holds is drawn as the key drawn last until then. `superseded` ends it.
+     */
+    detach(slot: number): void {
+        const state = this.#slots[slot];
+        if (!state) return;
+        state.reserved = null;
+        state.used = 0;
+    }
+
+    /**
+     * Slots that still show `key` but are reserved for nothing (`detach`): another slot holds
+     * the key now. They stop showing it; the caller releases their textures.
+     */
+    superseded(key: string): number[] {
+        const stale: number[] = [];
+        for (const [index, slot] of this.#slots.entries()) {
+            if (slot.reserved === null && slot.shown?.key === key) {
+                slot.shown = null;
+                stale.push(index);
+            }
+        }
+        return stale;
+    }
+
     /** Takes `slot` out of use: its uploads failed on this renderer. */
     disable(slot: number): void {
         const state = this.#slots[slot];

@@ -10,7 +10,6 @@ import {
 } from "../../src/engine/viewport/viewportSlots";
 import type { Scene } from "../../src/engine/viewport/viewportSlots";
 import { bitmap, FakeRenderer, flush } from "./se-011-support";
-import type { FakeBitmap } from "./se-011-support";
 
 // SE-011: the texture slots of one renderer — what is uploaded for a scene, what may be
 // drawn, and what happens when an image cannot be made or an upload fails — and the decision
@@ -18,6 +17,9 @@ import type { FakeBitmap } from "./se-011-support";
 
 /** Names the images of the test documents, so an upload says what it carries. */
 const labels = new WeakMap<Uint8ClampedArray, string>();
+
+/** Images, by name, whose next reading throws: the image cannot be made. */
+const failOnce = new Set<string>();
 
 function labelOf(pixels: PixelBuffer): string {
     const named = labels.get(pixels.data);
@@ -43,6 +45,8 @@ function testDocument(name: string, keys: readonly string[], size = 4): TestDocu
             height: size,
             pixels(key) {
                 asked.push(key);
+                if (failOnce.delete(`${name}/${key}`))
+                    throw new Error(`no pixels for ${name}/${key}`);
                 if (!keys.includes(key)) return null;
                 let image = images.get(key);
                 if (!image) {
@@ -60,7 +64,7 @@ function testDocument(name: string, keys: readonly string[], size = 4): TestDocu
     };
 }
 
-function setup(renderer = new FakeRenderer()) {
+function setup(renderer = new FakeRenderer({ label: (pixels) => labelOf(pixels as PixelBuffer) })) {
     const scene: Scene = {
         document: null,
         epoch: 0,
@@ -70,16 +74,15 @@ function setup(renderer = new FakeRenderer()) {
         background: 0,
     };
     const events: string[] = [];
-    const made: FakeBitmap[] = [];
-    const state = { rendererFailed: false, failOnce: new Set<string>() };
+    failOnce.clear();
+    const state = { rendererFailed: false, failOnce };
     const slots = new ViewportSlots(scene, {
         target: renderer,
+        // The checker period's bitmap.
         bitmap: async (pixels) => {
             const label = labelOf(pixels);
-            if (state.failOnce.delete(label)) throw new Error(`no bitmap for ${label}`);
-            const source = bitmap(label);
-            made.push(source);
-            return source;
+            if (failOnce.delete(label)) throw new Error(`no bitmap for ${label}`);
+            return bitmap(label);
         },
         rendererFailed: () => state.rendererFailed,
         onChange: () => events.push("change"),
@@ -93,7 +96,6 @@ function setup(renderer = new FakeRenderer()) {
         slots,
         renderer,
         events,
-        made,
         state,
         /** The uploads so far, as `slot<image`. */
         uploads: () => renderer.calls.map((call) => `${call.id}<${call.source.label}`),
@@ -313,7 +315,7 @@ describe("ViewportSlots: an image that cannot be made", () => {
         state.failOnce.add("A/a1");
         show(a.document, "a1");
         await land();
-        expect(events).toContain("error: no bitmap for A/a1");
+        expect(events).toContain("error: no pixels for A/a1");
         expect(uploads()).toEqual(["ed:checker<checker 4x4"]);
         expect(slots.queue.failed("ed:f:0")).toBe(false);
         expect(slots.frames.reservedFor("a1")).toBe(-1);

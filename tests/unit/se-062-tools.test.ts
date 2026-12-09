@@ -1146,7 +1146,7 @@ describe("tiled copies in the viewport and the echo", () => {
     });
 
     it("the viewport's slots draw the checkerboard and the frame again around the document, nothing else", async () => {
-        const renderer = new FakeRenderer();
+        const renderer = new FakeRenderer({ label: () => "image" });
         const scene: Scene = {
             document: null,
             epoch: 0,

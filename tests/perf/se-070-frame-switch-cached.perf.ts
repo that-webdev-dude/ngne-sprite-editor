@@ -23,7 +23,7 @@ import { LAYERS, SIDE, selectedGpu, summary } from "./se-070-harness";
 // way back to frame 1 is not measured), each recorded as `se-070-frame-switch.ts` describes.
 // A switch counts the animation frames from the key to the submit of the frame that shows
 // the new frame: 1 is the next animation frame. The result is the largest count (`unit:
-// count`) against a budget of 1. A switch that made a `texture()` call, a switch that counted
+// count`) against a budget of 1. A switch that made an upload call, a switch that counted
 // fewer than 1 animation frame (the counter out of order with the submit), a cache that does
 // not hold all 8 frames before the sweeps, or a preview panel that is not expanded and playing,
 // fails the run: nothing was measured.

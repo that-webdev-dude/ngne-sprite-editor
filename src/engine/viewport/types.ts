@@ -1,4 +1,4 @@
-import type { PixelBuffer, TiledMode } from "../../core/model";
+import type { PixelBuffer, Rect, TiledMode } from "../../core/model";
 
 // What the viewport is told to show (SPEC §6.4). Types and the key helpers only, with no DOM
 // and no NGNE in them: `app` describes a document to the viewport with these.
@@ -27,10 +27,11 @@ export interface ViewportDocument {
     readonly height: number;
     /**
      * The pixels of a frame key, straight RGBA8, or null when the document has no such frame
-     * (any more). Called when the upload of the key starts, never inside a setter. The
-     * pixels are copied in that same task (`createImageBitmap` of an `ImageData`), so the
-     * buffer may be written to again afterwards; the viewport shows the new pixels once it
-     * is told with `invalidate`.
+     * (any more). Called when the upload of the key starts, never inside a setter. NGNE
+     * copies them when the viewport makes its `updateTexture` call: in the same task when the
+     * slot's texture exists, after it is made otherwise. The buffer may be written to again
+     * at any time, as long as the viewport is told with `invalidate`: a write made before the
+     * copy then shows early, and is sent again with the next upload.
      */
     pixels(key: string): PixelBuffer | null;
     /**
@@ -114,8 +115,11 @@ export interface ViewportPort {
     /**
      * The pixels behind these keys changed; "all" also covers the document's size. A frame's
      * plain key covers its tinted variants as well (SE-025): they are made from its pixels.
+     * `region`, in document pixels, holds every pixel of the keys that changed, when the
+     * caller knows it (a live stroke): a key on screen is then sent as that region only
+     * (issue #9). Ignored with "all".
      */
-    invalidate(keys: readonly string[] | "all"): void;
+    invalidate(keys: readonly string[] | "all", region?: Rect): void;
     setView(view: ViewportView): void;
     setChecker(checker: ViewportChecker): void;
     /** The workspace colour around the document, 0xRRGGBB. */

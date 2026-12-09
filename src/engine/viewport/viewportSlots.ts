@@ -1,6 +1,6 @@
 import type { PixelBuffer, TiledMode } from "../../core/model";
 import { UploadQueue } from "../UploadQueue";
-import type { TextureSampling, TextureTarget, Upload } from "../UploadQueue";
+import type { PixelRect, TextureSampling, TextureTarget, Upload } from "../UploadQueue";
 import { CHECKER_SAMPLING, checkerPeriod, checkerQuad, checkerSpec } from "./checker";
 import { FrameSlots } from "./frameSlots";
 import type { SlotImage } from "./frameSlots";
@@ -21,7 +21,10 @@ import type {
 // The texture slots of one renderer of the viewport (SPEC §6.4) and what goes into them: the
 // upload queue, the frame cache and the checkerboard. It decides what to upload for a scene
 // and which quads can be drawn; it has no DOM and no NGNE in it, the renderer is the
-// `TextureTarget` it is given.
+// `TextureTarget` it is given. Frames and the playback grid go into editable textures as raw
+// pixels, a frame on screen as the region that changed when the document says which (issue
+// #9). The checker period and the references are bitmaps replaced whole with `texture()`,
+// which keeps the previous image drawn until the new one resolves at any size.
 
 /** The checkerboard slot. Slot IDs are fixed for the life of a renderer. */
 export const CHECKER_SLOT = "ed:checker";
@@ -130,17 +133,24 @@ interface PlayShown {
 interface SlotImageSource {
     key: string;
     pixels: PixelBuffer;
+    /** The part of `pixels` that changed since the slot's previous upload of `key`. */
+    region?: PixelRect;
     version?: number;
     grid?: PlayGridTag;
     /** The texture's sampling (the checker's); NGNE's default when absent. */
     sampling?: TextureSampling;
+    /**
+     * Uploaded as a bitmap with `texture()` (the checker period): the previous image stays
+     * drawn until the new one resolves, whatever its size.
+     */
+    snapshot?: boolean;
 }
 
 /** What the slots need of the renderer instance they belong to. */
 export interface SlotsHost {
     /** The renderer, as far as uploads go. */
     target: TextureTarget;
-    /** Makes the upload source of a straight-alpha RGBA8 image. */
+    /** Makes the bitmap of a straight-alpha RGBA8 image: the checker period's. */
     bitmap(pixels: PixelBuffer): Promise<ImageBitmap>;
     /**
      * Makes the upload source of a reference (SE-045): `image` resampled on the CPU to
@@ -199,6 +209,16 @@ export class ViewportSlots {
      */
     readonly #requested = new Map<string, number>();
     #requests = 0;
+    /**
+     * Frame slots: `epoch/key` of the pixels the slot's last upload read. A region of a key
+     * is sent only into a slot whose last upload read that key in this document.
+     */
+    readonly #read = new Map<string, string>();
+    /**
+     * Frame slots: what changed of the key since the slot's last upload read it; "all" when
+     * the document did not say. Absent: nothing reported.
+     */
+    readonly #dirty = new Map<string, PixelRect | "all">();
 
     constructor(scene: Scene, host: SlotsHost) {
         this.#scene = scene;
@@ -206,6 +226,7 @@ export class ViewportSlots {
         this.queue = new UploadQueue<SlotTag>({
             target: host.target,
             onPublish: (slot, tag) => this.#published(slot, tag),
+            onUnpublish: (slot) => this.#unpublished(slot),
             onError: (slot, error) => this.#failed(slot, error),
         });
         this.references = new ReferenceSlots(scene, this.queue, {
@@ -279,12 +300,13 @@ export class ViewportSlots {
     }
 
     /**
-     * The pixels behind `keys` changed. The keys on screen — the current frame and the onion
-     * skins (SE-025) — are uploaded again into their slots, which show the previous pixels
-     * until then; every other key is given up and its slot's texture released, to be
-     * uploaded when it is needed again.
+     * The pixels behind `keys` changed, within `region` (document pixels) when given. The keys
+     * on screen — the current frame and the onion skins (SE-025) — are uploaded again into
+     * their slots, which show the previous pixels until then, or newer ones: an update in
+     * place may be drawn before it resolves. Every other key is given up and its slot's
+     * texture released, to be uploaded when it is needed again.
      */
-    invalidate(keys: readonly string[] | "all"): void {
+    invalidate(keys: readonly string[] | "all", region?: PixelRect): void {
         // A frame's plain key stands for its tinted variants, made from the same pixels.
         const hit =
             keys === "all"
@@ -300,16 +322,63 @@ export class ViewportSlots {
         this.#blank(
             this.frames.release((key) => key !== current && !ghosts.includes(key) && hit(key)),
         );
+        const changed = keys === "all" ? "all" : (region ?? "all");
         for (const key of ghosts) {
             if (!hit(key)) continue;
-            const slot = this.frames.reservedFor(key);
-            if (slot >= 0) this.#requestFrame(slot, key);
-            else this.#load(key);
+            const slot = this.#refreshSlot(key);
+            if (slot >= 0) {
+                this.#markDirty(slot, changed);
+                this.#requestFrame(slot, key);
+            } else this.#load(key);
         }
         if (current === null || !hit(current)) return;
-        const slot = this.frames.reservedFor(current);
-        if (slot >= 0) this.#requestFrame(slot, current);
-        else this.#syncCurrent();
+        const slot = this.#refreshSlot(current);
+        if (slot >= 0) {
+            this.#markDirty(slot, changed);
+            this.#requestFrame(slot, current);
+        } else this.#syncCurrent();
+    }
+
+    /**
+     * The slot a key on screen is uploaded again into, in place; -1 when it has none, or when
+     * its image no longer has the document's size. An editable texture has a fixed size
+     * (issue #9): the key is then loaded into another slot, and the slot it leaves keeps its
+     * image drawn, as the key drawn last, until the new one is published (SPEC §6.4: the old
+     * image or the new one in full).
+     */
+    #refreshSlot(key: string): number {
+        const slot = this.frames.reservedFor(key);
+        const doc = this.#scene.document;
+        const shown = this.frames.shown(slot);
+        if (slot < 0 || !doc || shown?.key !== key) return slot;
+        if (shown.width === doc.width && shown.height === doc.height) return slot;
+        this.frames.detach(slot);
+        this.#read.delete(frameSlotId(slot));
+        this.#dirty.delete(frameSlotId(slot));
+        return -1;
+    }
+
+    /** Adds `changed` to what the next upload of frame slot `slot` has to send. */
+    #markDirty(slot: number, changed: PixelRect | "all"): void {
+        const id = frameSlotId(slot);
+        const now = this.#dirty.get(id);
+        if (now === undefined) this.#dirty.set(id, changed);
+        else if (now === "all" || changed === "all") this.#dirty.set(id, "all");
+        else this.#dirty.set(id, unionRect(now, changed));
+    }
+
+    /**
+     * What an upload of `key` into frame slot `id` sends, read with its pixels: the region
+     * that changed when the slot's last upload read the same key in this document and the
+     * document said where; otherwise the whole image (undefined).
+     */
+    #takeRegion(id: string, key: string): PixelRect | undefined {
+        const read = `${this.#scene.epoch}/${key}`;
+        const same = this.#read.get(id) === read;
+        const dirty = this.#dirty.get(id);
+        this.#read.set(id, read);
+        this.#dirty.delete(id);
+        return same && dirty !== undefined && dirty !== "all" ? dirty : undefined;
     }
 
     /**
@@ -445,6 +514,7 @@ export class ViewportSlots {
                     key: checkerSpec(pixels.width, pixels.height, colours),
                     pixels,
                     sampling: CHECKER_SAMPLING,
+                    snapshot: true,
                 };
             }),
         );
@@ -494,15 +564,24 @@ export class ViewportSlots {
                 const document = this.#scene.document;
                 const pixels = document?.pixels(key) ?? null;
                 if (!document || !pixels) return null;
+                const made: SlotImageSource = { key, pixels };
                 const version = document.version?.(key);
-                return version === undefined ? { key, pixels } : { key, pixels, version };
+                if (version !== undefined) made.version = version;
+                const region = this.#takeRegion(id, key);
+                if (region) made.region = region;
+                return made;
             }),
         );
     }
 
     /** Releases the textures of freed frame slots (NGNE `releaseTexture`). */
     #blank(slots: readonly number[]): void {
-        for (const slot of slots) this.queue.release(frameSlotId(slot));
+        for (const slot of slots) {
+            const id = frameSlotId(slot);
+            this.#read.delete(id);
+            this.#dirty.delete(id);
+            this.queue.release(id);
+        }
     }
 
     /**
@@ -516,6 +595,8 @@ export class ViewportSlots {
         const { epoch } = this.#scene;
         const made = image();
         if (!made) {
+            this.#read.delete(slot);
+            this.#dirty.delete(slot);
             return {
                 tag: { epoch, key: null, width: 0, height: 0 },
                 transfer: async () => this.#host.target.releaseTexture(slot),
@@ -525,8 +606,31 @@ export class ViewportSlots {
         const tag: SlotTag = { epoch, key: made.key, width, height };
         if (made.version !== undefined) tag.version = made.version;
         if (made.grid) tag.grid = made.grid;
-        const bitmap = await this.#host.bitmap(made.pixels);
-        return made.sampling ? { bitmap, tag, sampling: made.sampling } : { bitmap, tag };
+        if (made.snapshot) {
+            const bitmap = await this.#host.bitmap(made.pixels);
+            return made.sampling ? { bitmap, tag, sampling: made.sampling } : { bitmap, tag };
+        }
+        // Raw pixels: NGNE copies them when the update is made, with no bitmap and no
+        // readback (SPEC §6.2 #2).
+        return {
+            pixels: made.pixels,
+            tag,
+            ...(made.region ? { region: made.region } : {}),
+            ...(made.sampling ? { sampling: made.sampling } : {}),
+        };
+    }
+
+    /**
+     * The queue released the editable texture of `slot` to make it again at another size or
+     * sampling: nothing is drawn from it until the new image is published.
+     */
+    #unpublished(slot: string): void {
+        if (slot === PLAY_SLOT) this.#playShown = null;
+        const index = frameSlotIndex(slot);
+        if (index >= 0) {
+            this.frames.publish(index, null, { current: this.#scene.current, newerQueued: false });
+        }
+        this.#host.onChange();
     }
 
     #published(slot: string, tag: SlotTag): void {
@@ -552,6 +656,10 @@ export class ViewportSlots {
                 onScreen: this.#ghosts().map((ghost) => ghost.key),
                 newerQueued: this.queue.pending(slot),
             });
+            // A slot the key left at another size goes once this one holds it.
+            if (image && this.frames.holding(image.key) === index) {
+                this.#blank(this.frames.superseded(image.key));
+            }
             // A grid kept after playback stopped goes once a slot shows the frame instead.
             if (!this.#scene.playing) {
                 this.#syncPlay();
@@ -713,6 +821,16 @@ export class ViewportSlots {
             const image = doc.pixels(key);
             return image && blitCell(pixels, layout, index, image) ? key : null;
         });
+        // The grid is written in place and may be drawn before its update resolves: a grid
+        // shown whose cells hold other frames than this one's is not drawn from meanwhile.
+        const shown = this.#playShown;
+        if (
+            shown &&
+            (shown.layout.count !== layout.count ||
+                keys.some((key, index) => key !== null && shown.cells.get(key) !== index))
+        ) {
+            this.#playShown = null;
+        }
         const version = doc.version?.(playing[0]!);
         const made: SlotImageSource = { key: PLAY_SLOT, pixels, grid: { layout, keys } };
         if (version !== undefined) made.version = version;
@@ -780,4 +898,16 @@ export class ViewportSlots {
         this.#stuck = true;
         this.#host.onStuck();
     }
+}
+
+/** The smallest rectangle that holds both. */
+function unionRect(a: PixelRect, b: PixelRect): PixelRect {
+    const x = Math.min(a.x, b.x);
+    const y = Math.min(a.y, b.y);
+    return {
+        x,
+        y,
+        width: Math.max(a.x + a.width, b.x + b.width) - x,
+        height: Math.max(a.y + a.height, b.y + b.height) - y,
+    };
 }

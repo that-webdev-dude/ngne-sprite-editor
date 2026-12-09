@@ -107,11 +107,16 @@ export interface Toolkit {
     releaseDevices(): void;
 
     /**
-     * `GPUQueue.copyExternalImageToTexture` calls: NGNE makes one per upload, so this counts
-     * `texture()` calls without asking the viewport.
+     * Pixel copies into textures, counted without asking the viewport: NGNE makes one
+     * `GPUQueue.copyExternalImageToTexture` per `texture()` and one `writeTexture` at an
+     * origin per `updateTexture()` (issue #9; the transparent image of a new editable texture
+     * is written without one, and is not counted).
      */
     copies(): number;
-    /** Makes the next `count` uploads fail inside NGNE, as a rejected `texture()` call. */
+    /**
+     * Makes the next `count` `copyExternalImageToTexture` calls fail inside NGNE, as a rejected
+     * `texture()` call.
+     */
     failCopies(count: number): void;
 
     /** Logs every canvas that enters the viewport element from now on. */
@@ -144,6 +149,7 @@ interface AdapterLike {
 }
 interface QueueLike {
     copyExternalImageToTexture(...args: unknown[]): unknown;
+    writeTexture(...args: unknown[]): unknown;
 }
 interface CanvasContextLike {
     readonly canvas: unknown;
@@ -211,6 +217,12 @@ export function installToolkit(options: ToolkitOptions = {}): void {
                 throw new Error("se-011: copyExternalImageToTexture refused");
             }
             return original.apply(this, args);
+        };
+        const write = queue.writeTexture;
+        queue.writeTexture = function (this: QueueLike, ...args: unknown[]) {
+            const [destination] = args as [{ origin?: unknown } | undefined];
+            if (destination?.origin !== undefined) copies++;
+            return write.apply(this, args);
         };
     }
 

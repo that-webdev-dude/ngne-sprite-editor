@@ -1,5 +1,5 @@
 import { frameKey, NgneViewport } from "../../../src/engine/NgneViewport";
-import type { ViewportProbe } from "../../../src/engine/NgneViewport";
+import type { ViewportProbe, ViewportView } from "../../../src/engine/NgneViewport";
 
 // SE-011 harness: an `NgneViewport` on its own, without the app, showing a document made
 // here. The specs drive it through `window.se011` to reach states the app never rests in (a
@@ -25,6 +25,19 @@ export interface ViewportHarness {
     clearFrames(): void;
     /** Changes the workspace colour, which asks for one draw and nothing else. */
     redraw(): void;
+    /**
+     * Shows a `width` × `height` document of one frame holding `pixels` (RGBA bytes, row by
+     * row) at `view` (issue #9).
+     */
+    image(width: number, height: number, pixels: readonly number[], view: ViewportView): void;
+    /**
+     * Writes the rectangle `region` of `pixels` (the whole image's bytes) into the frame of
+     * `image` and tells the viewport that only that region changed, as a live stroke does.
+     */
+    write(
+        pixels: readonly number[],
+        region: { x: number; y: number; width: number; height: number },
+    ): void;
 }
 
 declare global {
@@ -40,6 +53,8 @@ const errors: string[] = [];
 const key = (index: number) => frameKey(`frame-${index}`);
 let viewport: NgneViewport | null = null;
 let background = 0x0f0f10;
+/** The frame of `image`. */
+let frame: { width: number; data: Uint8ClampedArray } | null = null;
 
 /** The viewport, for a call that needs one. */
 function mounted(): NgneViewport {
@@ -93,6 +108,29 @@ const harness: ViewportHarness = {
     redraw() {
         background = background === 0x0f0f10 ? 0x101010 : 0x0f0f10;
         mounted().setBackground(background);
+    },
+    image(width, height, pixels, view) {
+        const data = Uint8ClampedArray.from(pixels);
+        frame = { width, data };
+        mounted().setDocument({
+            width,
+            height,
+            pixels: (key) => (key === frameKey("image") ? { width, height, data } : null),
+        });
+        mounted().setView(view);
+        mounted().setCurrent(frameKey("image"));
+    },
+    write(pixels, region) {
+        if (!frame) throw new Error("se-011 harness: no image shown");
+        const { width, data } = frame;
+        for (let y = region.y; y < region.y + region.height; y++) {
+            for (let x = region.x; x < region.x + region.width; x++) {
+                const at = (y * width + x) * 4;
+                for (let channel = 0; channel < 4; channel++)
+                    data[at + channel] = pixels[at + channel]!;
+            }
+        }
+        mounted().invalidate([frameKey("image")], region);
     },
 };
 

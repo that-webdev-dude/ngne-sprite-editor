@@ -122,7 +122,6 @@ function playDocument(keys: readonly string[], width: number, height: number) {
 }
 
 function setup() {
-    const renderer = new FakeRenderer();
     const scene: Scene = {
         document: null,
         epoch: 0,
@@ -134,13 +133,16 @@ function setup() {
     /** The pixels behind each bitmap, by label. */
     const sources = new Map<string, PixelBuffer>();
     let made = 0;
+    const renderer = new FakeRenderer({
+        label: (pixels) => {
+            const label = `image ${++made}`;
+            sources.set(label, pixels as PixelBuffer);
+            return label;
+        },
+    });
     const slots = new ViewportSlots(scene, {
         target: renderer,
-        bitmap: async (pixels) => {
-            const label = `image ${++made}`;
-            sources.set(label, pixels);
-            return bitmap(label);
-        },
+        bitmap: async (pixels) => bitmap(`checker ${pixels.width}x${pixels.height}`),
         rendererFailed: () => false,
         onChange: () => {},
         onError: (error) => {

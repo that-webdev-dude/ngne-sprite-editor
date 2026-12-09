@@ -15,7 +15,7 @@ import { createStatusStore } from "../../src/app/state/status";
 import type { StatusState } from "../../src/app/state/status";
 import { createViewMapping } from "../../src/app/view/coordinates";
 import type { Point, ViewMapping } from "../../src/app/view/coordinates";
-import type { DocSession } from "../../src/core/model";
+import type { DocSession, Rect } from "../../src/core/model";
 import type { StoreApi } from "zustand/vanilla";
 
 // Shared by the SE-014 unit tests: a pointer pipeline on stores of its own, with recorded
@@ -108,6 +108,8 @@ export interface Harness {
     timers: ReturnType<typeof manualTimers>;
     /** Every call of the viewport link's `invalidate`. */
     invalidated: (readonly string[] | "all")[];
+    /** The region of each of those calls; undefined for none (issue #9). */
+    regions: (Rect | undefined)[];
     /** Every change the composites reported to their listeners, as frame ids. */
     compositeChanges: string[][];
     errors: unknown[];
@@ -149,6 +151,7 @@ export function harness(extra: readonly ToolSpec[] = []): Harness {
     const frames = manualFrames();
     const timers = manualTimers();
     const invalidated: (readonly string[] | "all")[] = [];
+    const regions: (Rect | undefined)[] = [];
     const compositeChanges: string[][] = [];
     composites.subscribe((touched) => void compositeChanges.push([...touched.frameIds]));
     const errors: unknown[] = [];
@@ -162,13 +165,19 @@ export function harness(extra: readonly ToolSpec[] = []): Harness {
         frames,
         timers,
         invalidated,
+        regions,
         compositeChanges,
         errors,
         mapping: () => plainMapping(sessions),
         pipeline: createToolPipeline({
             sessions,
             composites,
-            viewport: { invalidate: (keys) => void invalidated.push(keys) },
+            viewport: {
+                invalidate: (keys, region) => {
+                    invalidated.push(keys);
+                    regions.push(region);
+                },
+            },
             status,
             editor,
             tools,

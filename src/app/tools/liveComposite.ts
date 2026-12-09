@@ -13,8 +13,9 @@ import type { StrokeEcho } from "./strokeEcho";
 // viewport reads its frames from that cache, so it shows the stroke without a full composite.
 // Each change is composited into the live buffer over its dirty rectangle only, the buffer is
 // handed to the cache again (it may have been let go meanwhile), and the viewport is told with
-// `viewportLink.invalidate` at most once per animation frame; it copies the pixels when the
-// upload starts, so the buffer may be rewritten afterwards (SE-011).
+// `viewportLink.invalidate` at most once per animation frame, with the rectangle composited
+// since it was told last: it sends that region of the frame on screen (issue #9). NGNE copies
+// the pixels at the upload, so the buffer may be rewritten afterwards (SE-011).
 //
 //   pointer sample → tool writes the cel image → dirty rectangle
 //     → composited into the live buffer → viewport told (≤ 1 per animation frame) → upload
@@ -156,6 +157,8 @@ export function startLiveComposite(
     const pending: Rect[] = [];
     /** Composited (for the echo, which draws from the buffer) and not shown to the viewport. */
     let unshown = false;
+    /** What was composited since the viewport was told last; null for nothing. */
+    let unshownRect: Rect | null = null;
     /** Whether the viewport was told in the current animation frame. */
     let shownThisFrame = false;
     let cancelFrame: (() => void) | null = null;
@@ -166,20 +169,24 @@ export function startLiveComposite(
         for (const rect of pending) {
             compositeFrame(doc, frameId, { rect, into: buffer, overrides });
             echo?.composited(rect);
+            unshownRect = unshownRect ? union(unshownRect, rect) : { ...rect };
         }
         pending.length = 0;
         unshown = true;
     };
     echo?.start({ session, frameId, buffer, prepare: compositePending });
 
-    /** Hands the buffer to the cache and tells the viewport that the frame's pixels changed. */
-    const present = () => {
+    /**
+     * Hands the buffer to the cache and tells the viewport that the frame's pixels changed:
+     * within `region` when given, anywhere otherwise.
+     */
+    const present = (region?: Rect) => {
         // Handed to the cache again each time: the cache may have let it go since (its least
         // recently used composite, or a frame reported changed), and a composite it made in
         // its place would not follow the stroke.
         adopted = sources.composites.cacheOf(session)?.adopt(frameId, buffer) ?? false;
         if (adopted) {
-            sources.viewport.invalidate([frameKey(frameId)]);
+            sources.viewport.invalidate([frameKey(frameId)], region);
         } else {
             // Not in the cache (over its budget, or the frame's layers are no longer those
             // the buffer was composited from): it composites the frame when asked.
@@ -201,7 +208,11 @@ export function startLiveComposite(
     const show = () => {
         compositePending();
         unshown = false;
-        present();
+        const region = unshownRect;
+        unshownRect = null;
+        // Nothing composited since: the viewport is told of no pixel.
+        if (region) present(region);
+        else present();
         shownThisFrame = true;
         cancelFrame ??= sources.nextFrame(onFrame);
     };
@@ -239,7 +250,9 @@ export function startLiveComposite(
             } else {
                 // No step: the pixels are as they were, and so is the buffer, which followed
                 // every write; but an upload made during the stroke may still be on screen.
-                // The buffer is shown anew, as at an animation frame: not composited again.
+                // The buffer is shown anew, as at an animation frame: not composited again,
+                // and whole.
+                unshownRect = null;
                 present();
             }
             // From here on, another change of the frame ends the echo (`strokeEcho.ts`).
@@ -249,6 +262,7 @@ export function startLiveComposite(
             stop();
             pending.length = 0;
             unshown = false;
+            unshownRect = null;
             adopted = false;
             echo?.clear();
             sources.composites.invalidate({

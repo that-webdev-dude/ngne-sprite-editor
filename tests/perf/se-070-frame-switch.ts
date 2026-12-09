@@ -24,7 +24,7 @@ import type { AdapterInfo, GpuConfig } from "./se-070-harness";
 //   frame it runs first);
 // - the first frame the viewport submits (`viewportLink.onDrawn`: handed to NGNE, not known to
 //   be presented) that draws the new active frame, its time and its animation frame;
-// - the viewport's `texture()` calls between the key and that submit (`probe.textureCalls`).
+// - the viewport's upload calls (`texture()`, `updateTexture()`) between the key and that submit (`probe.textureCalls`).
 // Each switch waits for the one before to be drawn and the viewport to be at rest.
 
 /** What the page records of one switch. */
@@ -33,7 +33,7 @@ export interface SwitchSample {
     latencyMs: number;
     /** Animation frames from the key to that submit: 1 is the next animation frame. */
     frames: number;
-    /** `texture()` calls of the viewport from the key to that submit. */
+    /** Upload calls of the viewport from the key to that submit. */
     uploads: number;
     /** The frame number switched to, from 1. */
     to: number;

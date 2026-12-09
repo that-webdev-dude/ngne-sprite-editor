@@ -381,7 +381,7 @@ describe("the echo through the pointer pipeline", () => {
 
 describe("the viewport carries an upload's version to the frame it draws", () => {
     it("reads the version with the pixels and reports it with the frame image drawn", async () => {
-        const renderer = new FakeRenderer();
+        const renderer = new FakeRenderer({ label: () => "image" });
         const scene: Scene = {
             document: null,
             epoch: 0,
@@ -428,7 +428,7 @@ describe("the viewport carries an upload's version to the frame it draws", () =>
     });
 
     it("reports no version for a document that gives none, and no frame for the checkerboard alone", async () => {
-        const renderer = new FakeRenderer();
+        const renderer = new FakeRenderer({ label: () => "image" });
         const scene: Scene = {
             document: null,
             epoch: 0,

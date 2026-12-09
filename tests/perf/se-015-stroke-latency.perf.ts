@@ -13,6 +13,7 @@ import type {} from "../../src/app/viewport/mountViewport";
 import type * as CoreModel from "../../src/core/model";
 import { record } from "./record";
 import type { PerfEntry } from "./record";
+import { installTextureProbe } from "./se-015-texture-probe";
 
 // SE-015 and SPEC §6.6: the stroke budget. Pointer event to the submit of the frame that
 // contains that sample, p95 ≤ 33 ms, on a 256 × 256 document with 8 layers, the pixel grid
@@ -32,11 +33,14 @@ import type { PerfEntry } from "./record";
 //
 // How "the frame that contains a sample" is found, from outside the app: a stroke follows a
 // planned path of texels that it never revisits, one texel per report, so what any composite
-// shows of the stroke is a prefix of the path. The page wraps `createImageBitmap`: when a
-// bitmap is built from the document's composite, the length of the prefix it shows is read
-// from its pixels. That length follows the bitmap through NGNE's copy into a GPU texture, the
-// texture's view and the bind group made of it (WebGPU calls wrapped in the page), and each
-// submitted frame takes the longest prefix of the bind groups it drew with. A sample is in
+// shows of the stroke is a prefix of the path. The viewport writes a frame's composite into its
+// texture in place, as raw bytes (issue #9): the page wraps WebGPU's `writeTexture`
+// (`se-015-texture-probe.ts`), keeps a copy of each texture it writes to, and reads the length
+// of the prefix a texture holds from that copy after each write. (A bitmap built from the document's composite, as before issue
+// #9, is read the same way and followed through `copyExternalImageToTexture`.) The length
+// follows the texture through its view and the bind group made of it (WebGPU calls wrapped in
+// the page), and each submitted frame takes the longest prefix of the textures it drew with,
+// as they are when it is submitted. A sample is in
 // the first frame submitted after its event whose prefix reaches the sample's texel. Its
 // latency is that submit's time less the event's `timeStamp` (one clock, the page's).
 //
@@ -208,9 +212,8 @@ function installBench(): void {
     };
 
     const bitmaps = new WeakMap<object, number>();
+    /** The prefix each texture holds now. */
     const textures = new WeakMap<object, number>();
-    const views = new WeakMap<object, number>();
-    const groups = new WeakMap<object, number>();
     let bound: number[] = [];
     const isObject = (value: unknown): value is object =>
         typeof value === "object" && value !== null;
@@ -255,39 +258,24 @@ function installBench(): void {
                 return original.apply(this, args);
             },
     );
-    wrap(
-        "GPUTexture",
-        "createView",
-        (original) =>
-            function (this: unknown, ...args: unknown[]) {
-                const view = original.apply(this, args);
-                const prefix = isObject(this) ? textures.get(this) : undefined;
-                if (prefix !== undefined && isObject(view)) views.set(view, prefix);
-                return view;
-            },
-    );
-    wrap(
-        "GPUDevice",
-        "createBindGroup",
-        (original) =>
-            function (this: unknown, ...args: unknown[]) {
-                const group = original.apply(this, args);
-                const [descriptor] = args as [{ entries?: { resource?: unknown }[] }];
-                for (const entry of descriptor?.entries ?? []) {
-                    const prefix = isObject(entry.resource) ? views.get(entry.resource) : undefined;
-                    if (prefix !== undefined && isObject(group)) groups.set(group, prefix);
-                }
-                return group;
-            },
-    );
+    // Frames written in place (issue #9): `se-015-texture-probe.ts` keeps a copy of each texture
+    // and the textures of each bind group.
+    const probe = window.__strokeTextures!;
+    probe.onWrite = (texture, copy, width) => {
+        if (width === bench.width) textures.set(texture, prefixOf(copy));
+    };
     wrap(
         "GPURenderPassEncoder",
         "setBindGroup",
         (original) =>
             function (this: unknown, ...args: unknown[]) {
                 const group = args[1];
-                const prefix = isObject(group) ? groups.get(group) : undefined;
-                if (prefix !== undefined) bound.push(prefix);
+                // The prefix the texture holds when the frame is recorded: a texture written in
+                // place keeps its view and bind group.
+                for (const texture of probe.texturesOf(group)) {
+                    const prefix = textures.get(texture);
+                    if (prefix !== undefined) bound.push(prefix);
+                }
                 return original.apply(this, args);
             },
     );
@@ -676,6 +664,7 @@ it.skipIf(!gpu)(
             const page = await context.newPage();
             const pageErrors: string[] = [];
             page.on("pageerror", (error) => void pageErrors.push(String(error)));
+            await page.addInitScript(installTextureProbe);
             await page.addInitScript(installBench);
             await page.goto(`http://127.0.0.1:${port}/`);
             await page.waitForFunction(() => window.__ngneTest !== undefined, undefined, {

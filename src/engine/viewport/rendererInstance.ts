@@ -36,7 +36,11 @@ export function createStage(): Stage {
 
 /** What an instance tells its viewport. */
 export interface InstanceHooks {
-    /** A `texture()` call is about to be made. */
+    /**
+     * An upload call is about to be made: `texture()` (the checker's or a reference's bitmap) or
+     * `updateTexture()` (raw pixels into an editable texture). `createTexture`, which only
+     * allocates, is not one.
+     */
     onTexture(slot: string): void;
     /** A slot changed what it shows: the scene has to be drawn again. */
     onChange(): void;
@@ -83,6 +87,12 @@ export class RendererInstance {
                 texture: (id, source, signal, sampling) => {
                     hooks.onTexture(id);
                     return renderer.texture(id, source, signal, sampling);
+                },
+                createTexture: (id, width, height, signal, sampling) =>
+                    renderer.createTexture(id, width, height, signal, sampling),
+                updateTexture: (id, source, region, signal) => {
+                    hooks.onTexture(id);
+                    return renderer.updateTexture(id, source, region, signal);
                 },
                 releaseTexture: (id) => renderer.releaseTexture(id),
             },

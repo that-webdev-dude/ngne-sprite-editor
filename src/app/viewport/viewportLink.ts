@@ -2,6 +2,7 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { StoreApi } from "zustand/vanilla";
 import type { DeviceSize, ViewportChecker, ViewportPort } from "../../engine/viewport/types";
+import type { Rect } from "../../core/model";
 
 export { frameKey } from "../../engine/viewport/types";
 
@@ -49,9 +50,10 @@ export interface ViewportLink {
      * changed, so it uploads the current one again; "all" also covers the document's size.
      * For changes the composite cache already holds, such as a live stroke handed to it:
      * a history step and `activeComposites.invalidate` reach the viewport on their own.
+     * `region` holds every changed pixel when the caller knows it (`ViewportPort.invalidate`).
      * Does nothing while no viewport is mounted.
      */
-    invalidate(keys: readonly string[] | "all"): void;
+    invalidate(keys: readonly string[] | "all", region?: Rect): void;
     /** Calls `listener` when `mounted` or `deviceSize` changes. Returns the function that stops it. */
     subscribe(listener: (state: ViewportLinkState) => void): () => void;
     /**
@@ -99,8 +101,8 @@ export function createViewportLink(): ViewportLink {
         get deviceSize() {
             return store.getState().deviceSize;
         },
-        invalidate(keys) {
-            current?.invalidate(keys);
+        invalidate(keys, region) {
+            current?.invalidate(keys, region);
         },
         subscribe(listener) {
             return store.subscribe((state) => listener(state));

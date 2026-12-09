@@ -391,8 +391,8 @@ Facts below were read from `@ngne/core` 0.2.1 source and contracts and confirmed
 technical review. SE-002 measures the ones marked ⚠ before any ticket builds on them. The
 migration to 0.3.0 changed the rows of §6.1 and §6.2 it names; the others hold for 0.3.0.
 The migration to 0.4.0 (through 0.3.1) only added API: §6.1 holds unchanged but for the
-`TextureSampling` that `ed:checker` passes since issue #13 (§6.4), and §6.2 rows 2, 6 and 7
-name what 0.3.1 and 0.4.0 changed. Row 7 also gives 0.5.0's snapping rule, which decides how
+`TextureSampling` that `ed:checker` passes since issue #13 (§6.4) and the editable textures the
+frame slots use since issue #9, and §6.2 rows 2, 6 and 7 name what 0.3.1 and 0.4.0 changed. Row 7 also gives 0.5.0's snapping rule, which decides how
 exported rectangles land in a game on that version (§9.2); the editor is not on 0.5.0.
 Each addition that could retire a workaround is recorded in §6.8.
 
@@ -403,7 +403,8 @@ All symbols are exported from the package root.
 | API                                                   | Use                                        |
 | ----------------------------------------------------- | ------------------------------------------ |
 | `WebGPURenderer.create(canvas, w, h, onError, signal?)` | Editing viewport; the signal cancels a create when the viewport is disposed (0.3.0) |
-| `renderer.texture(id, ImageBitmap, signal?, sampling?)` | Upload CPU buffers into fixed texture slots; `sampling` (0.4.0) only for `ed:checker`'s `repeat` |
+| `renderer.texture(id, ImageBitmap, signal?, sampling?)` | Upload `ed:checker`, `ed:ref:0..3` and `pv:atlas` whole; `sampling` (0.4.0) only for `ed:checker`'s `repeat` |
+| `renderer.createTexture(id, w, h, signal?)`, `renderer.updateTexture(id, RgbaPixels, region, signal?)` | Frame slots and `ed:play`: an editable texture per size, written in place from CPU buffers as raw RGBA8, whole or as a region (0.3.1; issue #9) |
 | `renderer.releaseTexture(id)`                         | Free a slot that becomes unused (0.3.0)    |
 | `renderer.resize(w, h)`                               | Follow the viewport element's size in place (0.3.0) |
 | `renderer.onLifecycle(observer)`, `renderer.ready(signal?)` | Draw again after a recovery, replace a failed renderer, wait for a replacement (0.3.0) |
@@ -417,7 +418,7 @@ All symbols are exported from the package root.
 | #  | Behaviour                                                                 | Consequence                                                        |
 | -- | ------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | 1  | 0.2.1: renderer logical size is fixed at creation; callers own canvas backing size. 0.3.0: `resize(w, h)` changes logical and backing size in place, keeping textures; it throws during recovery and above the device limit | 0.2.1: recreate the renderer on a viewport size change. 0.3.0: resize the renderer on screen and draw in the same `ResizeObserver` task (§6.4) |
-| 2  | `texture()` uploads a whole image asynchronously (bitmap snapshot, new GPU texture, validated copy). 0.3.1: `updateTexture` of a `createTexture` registration also takes raw RGBA8 bytes (`RgbaPixels`), copied at the call, without a bitmap or readback | At most one upload per changed slot per animation frame ⚠ latency. The raw path is not adopted yet (§6.8) |
+| 2  | `texture()` uploads a whole image asynchronously (bitmap snapshot, new GPU texture, validated copy). 0.3.1: `updateTexture` of a `createTexture` registration also takes raw RGBA8 bytes (`RgbaPixels`), copied at the call, without a bitmap or readback | At most one upload per changed slot per animation frame ⚠ latency. Frame slots and `ed:play` use the raw path since issue #9 (§6.4, §6.8); the checker, references and `pv:atlas` stay on `texture()` |
 | 3  | A second `texture()` call for an ID rejects the first as superseded       | Single-flight, latest-wins upload queue per slot                   |
 | 4  | 0.2.1: manually registered textures cannot be released, only replaced; NGNE retains a bitmap copy per slot. 0.3.0: `releaseTexture(id)` removes the registration and its copy at once and invalidates pending work for the ID | Fixed, bounded slot IDs; an unused slot is released (0.2.1: replaced by a 1×1 image) |
 | 5  | A frame referencing a texture that is not ready is skipped entirely and reported | Frame builders reference only slots whose first upload resolved |
@@ -516,8 +517,8 @@ Texture slots (IDs are fixed for the life of a renderer)
 | Slot             | Content                                              | Uploaded when                      |
 | ---------------- | ---------------------------------------------------- | ---------------------------------- |
 | `ed:checker`     | One checkerboard period (2 × 2 squares), `repeat`    | Checker setting changes            |
-| `ed:f:0..7`      | Frame cache: composites keyed by `frameId:variant`   | A needed key is absent or stale    |
-| `ed:play`        | Atlas of the playing range (editor playback)         | Playback starts                    |
+| `ed:f:0..7`      | Frame cache: composites keyed by `frameId:variant`, raw | A needed key is absent or stale |
+| `ed:play`        | Atlas of the playing range (editor playback), raw    | Playback starts                    |
 | `ed:ref:0..3`    | Reference images, pre-scaled on the CPU (§7.6)       | Zoom settles, reference changes    |
 
 - The checkerboard (issue #13): `ed:checker` holds one period, `2 × size` document pixels on a side
@@ -535,10 +536,26 @@ Texture slots (IDs are fixed for the life of a renderer)
   pixels until then. Every other cached key the step touches is given up and its slot's
   texture released; a step that changes the structure gives up all of them. While a wanted
   key loads, the frame drawn last stays on screen.
-- Frame slots are replaced whole with `texture()`. NGNE 0.3.0's editable textures
-  (`createTexture` + `updateTexture`) were evaluated and not adopted: `updateTexture` captures
-  its source through the browser's 2D readback, which under software 2D (SwiftShader, CI)
-  showed 3580 of 65 024 translucent texels beyond the ±1 contract of §6.7 / SE-011 (worst
+- Frame slots and `ed:play` are editable textures (issue #9; NGNE 0.3.1 raw RGBA8): the queue
+  makes a slot's texture with `createTexture` at the image's size and writes the composite
+  into it with `updateTexture`, which copies the bytes at the call, with no bitmap and no
+  readback. An editable texture has a fixed size: a key on screen whose document changed size
+  is loaded into another frame slot, and the slot it leaves keeps drawing the old image (as
+  the frame drawn last) until the new one is published, then is released; a grid of another
+  size is made again in its slot and drawn from once published, playback stepping through the
+  frame cache meanwhile.
+- A key on screen is written in place. When the app reports where it changed (a live stroke,
+  `ViewportPort.invalidate(keys, region)`), only the union of the regions reported since the
+  slot's last upload read that key is sent; a history step, a change reported without a
+  region, a slot that last read another key, a texture just made and an update that did not
+  resolve send the whole image. A write in place may be drawn before it resolves: a slot shows
+  its key's previous pixels or newer ones, never another key's (a slot being re-keyed is not
+  drawn as either key, and a grid of other frames is not drawn from while it is written).
+- The checker period and references stay bitmaps replaced whole with `texture()`, which keeps
+  the previous image drawn until the new one resolves at any size: a period of another size
+  and a reference resampled at every zoom would otherwise go blank while made again. NGNE
+  0.3.0's capture of bitmap sources (2D readback) is not used: under software 2D (SwiftShader,
+  CI) it put 3580 of 65 024 translucent texels beyond the ±1 contract of §6.7 / SE-011 (worst
   1.47; `tests/e2e/se-011-translucency.spec.ts`).
 - Editor playback blits the playing range's composites into one grid image for `ed:play` (a
   plain grid local to the viewport, no padding; not the exporter's packer) when it fits
@@ -609,10 +626,18 @@ whose upload resolved and that has not been released since.
 Upload queue (one per renderer instance)
 - One in-flight upload per slot; a newer request replaces the queued one. An upload starts no
   earlier than the microtask after its request: of several requests made in one task only the
-  last is built, and it reads the CPU state after every listener of the change has run.
-- The source `ImageBitmap` is closed when its upload settles.
+  last is built, and it reads the CPU state after every listener of the change has run. With
+  raw updates NGNE would order the writes itself, but single flight keeps a slot within its 32
+  pending updates and builds only the newest image, so the queue stays (issue #9).
+- The source `ImageBitmap` of a `texture()` upload is closed when its upload settles. Raw
+  pixels are NGNE's copy once `updateTexture` is called; the buffer may be written to again,
+  and a write made before that call shows early and is sent again with the next upload.
+- A raw update that NGNE rejects because the device was lost while it was validated (the
+  texture keeps its previous accepted image) is made again, whole, once the device is back;
+  a newer request waiting carries the change instead. It is not reported.
 - Rejections with "superseded", an abort, or from a disposed renderer instance are ignored. Any
-  other rejection is reported once; the slot is retried only on a fresh renderer. A frame slot
+  other rejection is reported once; the slot is retried only on a fresh renderer (NGNE
+  removes an editable texture whose write failed). A frame slot
   that failed is left out and its frame moves to another slot; a failed slot with no other to
   move to (`ed:checker`) asks for that fresh renderer, once.
 - An image that could not be built (the composite or the bitmap) is reported once and does not
@@ -624,10 +649,11 @@ Upload queue (one per renderer instance)
   is forgotten, the upload in flight is aborted and publishes nothing even if NGNE resolved it,
   and a later request for the slot starts once that upload has settled (one call in flight per
   ID). A release on a failed or disposed renderer is ignored. (0.2.1: a 1×1 transparent image.)
-- A slot keeps showing its previous texture until a replacement is published. Therefore a
-  slot's key and the size of its image (and, for `ed:play` and `pv:atlas`, the UV metadata used
-  for drawing) change only when the matching upload resolves; frame builders never pair new
-  metadata with an old texture. A slot is drawn over the rectangle of the image it holds, so a
+- A slot keeps showing its previous texture until a replacement is published; one written in
+  place may show newer pixels of the same key before (above). Therefore a slot's key and the
+  size of its image (and, for `ed:play` and `pv:atlas`, the UV metadata used for drawing)
+  change only when the matching upload resolves; frame builders never pair new metadata with
+  an old texture. A slot is drawn over the rectangle of the image it holds, so a
   change of the document's size never stretches an old texture; the checker period repeats
   over the document rectangle at the period it holds.
 - Versions (SE-015, for the stroke echo of §6.6): a `ViewportDocument` may give `version(key)`,
@@ -730,12 +756,14 @@ Reference hardware: §3. Document 256×256, 8 layers.
 | Cold load to interactive (production build, local)                     | ≤ 2 s           |
 
 The reference records in `docs/perf` meet every row on both GPUs (Intel UHD / RTX 4060). From
-the run for release 1.1.1 (2026-11-21, `@ngne/core` 0.4.0 with issues #13 and #17): stroke
-14.5 / 13.5 ms; dirty rectangle 0.019 ms (CPU); playback 0 / 0 skipped; idle 0 / 0. From the
-run for the move onto `@ngne/editor-ui` 0.1.0 (2026-11-26, issue #21, Chrome 158): cached
-frame switch 1 / 1 frame; upload frame switch 12.4 / 12.2 ms. From the run for release 1.2.0
-(2026-12-05, with issue #22, Chrome 158): cold load 265 / 1434 ms, medians 255 / 857 ms. On the
-RTX 4060 one load of the ten took 1434 ms, 1416 ms of it to the shell (DOMContentLoaded at
+the run for release 1.1.1 (2026-11-21, `@ngne/core` 0.4.0 with issues #13 and #17): dirty
+rectangle 0.019 ms (CPU); playback 0 / 0 skipped; idle 0 / 0. From the run for the move onto
+`@ngne/editor-ui` 0.1.0 (2026-11-26, issue #21, Chrome 158): cached frame switch 1 / 1 frame.
+From the run for raw slot uploads (2026-12-09, issue #9, Chrome 158): stroke 14.3 / 12.5 ms;
+upload frame switch 19.0 / 22.3 ms, the first sweep's p95 (63 switches), which lay between 12
+and 22 ms over the day's runs on both GPUs, with and without the change. From the run for
+release 1.2.0 (2026-12-05, with issue #22, Chrome 158): cold load 265 / 1434 ms, medians 255 /
+857 ms. On the RTX 4060 one load of the ten took 1434 ms, 1416 ms of it to the shell (DOMContentLoaded at
 126 ms); the other nine 506–927 ms. The cold load wakes the GPU with
 one unmeasured Chrome before its loads (issue #17, `tests/perf/README.md`). Without it, the
 first load on the RTX 4060 after the GPU idled waited about 2.3 s for Chrome's GPU process to
@@ -812,12 +840,13 @@ Recorded from runs 1–4 against NGNE 0.2.1. The last column is the status with 
 findings): resolved, partly resolved or still applicable. A resolved gap whose workaround is
 still in use keeps it until its removal is decided, each in its own issue. The 0.2.1 evidence
 is kept. `ngne-040-gaps` is `tests/e2e/ngne-040-gaps.spec.ts`, whose tests pass on 0.4.0 and
-fail on 0.3.0; its figures are from SwiftShader and Intel UHD.
+fail on 0.3.0; its figures are from SwiftShader and Intel UHD. Issue #9 adopted 0.3.1's raw
+`updateTexture` for the frame slots and `ed:play` (row 2).
 
 | Gap in NGNE 0.2.1 | Workaround actually used | Evidence from runs 1–4 | Status with 0.4.0 |
 | ----------------- | ------------------------ | ---------------------- | ----------------- |
 | No release for manual textures | Fixed slot pools; unused slots replaced by 1×1 placeholders | SE-002 Q11: texture estimate returned to 56 bytes above baseline on both reference GPUs | **Resolved** in 0.3.0. `releaseTexture` replaces the placeholders of the frame, checker, play and reference slots and of `pv:atlas`; the bounded slot pools and LRU eviction are kept (§6.4). Unchanged in 0.4.0 (`se-011-memory`) |
-| Whole-image asynchronous uploads, superseded calls and GPU validation round trips | Single-flight latest-wins queue, whole-slot uploads, cached frames and playback grid; Canvas2D stroke echo until NGNE submits the change | SE-002 Q1–2; RTX 4060 stroke p95 34.1 ms without echo, 20.2 ms with it (2026-10-15). Upload frame switch, reference p95 (2026-11-21): Intel UHD 12.5 ms, RTX 4060 22.7 ms; both meet 50 ms ([record](perf/2026-11-21.md)) | **Partly resolved.** 0.3.0's `createTexture` + `updateTexture` were not adopted: its 2D readback capture put 3580 of 65 024 translucent texels beyond ±1 under SwiftShader (worst 1.47; `texture()` 0, worst 0.50). Reported to NGNE as an engine gap; 0.3.1's raw RGBA8 `updateTexture` (ngne#49) closes it: 0 of 65 024 translucent texels beyond ±1 sent whole, 0 of 46 000 sent as a region (worst 0.498 SwiftShader, 0.996 Intel UHD; `texture()` the same), `ngne-040-gaps`. Not adopted yet (issue #9): queue, cache, grid and echo kept |
+| Whole-image asynchronous uploads, superseded calls and GPU validation round trips | Single-flight latest-wins queue, whole-slot uploads, cached frames and playback grid; Canvas2D stroke echo until NGNE submits the change | SE-002 Q1–2; RTX 4060 stroke p95 34.1 ms without echo, 20.2 ms with it (2026-10-15). Upload frame switch, reference p95 (2026-11-21): Intel UHD 12.5 ms, RTX 4060 22.7 ms; both meet 50 ms ([record](perf/2026-11-21.md)); on the raw path (2026-12-09): 19.0 ms and 22.3 ms ([record](perf/2026-12-09.md)) | **Partly resolved.** 0.3.0's `createTexture` + `updateTexture` were not adopted: its 2D readback capture put 3580 of 65 024 translucent texels beyond ±1 under SwiftShader (worst 1.47; `texture()` 0, worst 0.50). Reported to NGNE as an engine gap; 0.3.1's raw RGBA8 `updateTexture` (ngne#49) closes it: 0 of 65 024 translucent texels beyond ±1 sent whole, 0 of 46 000 sent as a region (worst 0.498 SwiftShader, 0.996 Intel UHD; `texture()` the same), `ngne-040-gaps`. **Adopted** by issue #9 for the frame slots and `ed:play` (§6.4): editable textures written in place, a live stroke's region alone; the editor's gate passes through it (`se-011-translucency` on SwiftShader: 0 of 65 024 translucent texels beyond ±1 sent whole, 0 of 46 000 sent as a region, worst 0.498). The checker, references and `pv:atlas` keep `texture()`, which shows the previous image until the new one resolves at any size. No workaround retired: single-flight latest-wins queue kept (NGNE's 32 pending updates, newest image only), frame cache kept (a cached frame switch uploads nothing), playback grid kept (no upload per step), stroke echo kept: issue #9 measured the stroke on the raw path with the echo (14.3 / 12.5 ms, 2026-12-09), not without it |
 | No blend modes or non-multiply tint | CPU layer/cel compositor and CPU onion tint | SE-010, SE-025 and SE-061; tint moves black toward red/blue, which a multiply cannot do (§7.5) | **Still applicable.** 0.4.0 adds no blend mode or tint |
 | Fixed renderer size, no public create abort; canvases share their WebGPU context | Serialized replacement on a new canvas, keep the old canvas until the new one draws | SE-002 Q4: replacement medians 34.3–50.5 ms on reference GPUs; only a ready, drawn canvas is swapped in | **Resolved** in 0.3.0. `resize` in the `ResizeObserver` task, no replacement for a size change; `create` cancelled by the viewport's signal, creates no longer serialized. One canvas per renderer and the swap stay for failed or stuck renderers only. Unchanged in 0.4.0 (`se-011-lifecycle`, `se-011-renderer`) |
 | No repeat addressing or linear filtering | Finite checker texture; CPU resample reference display images after zoom settles | SE-011, SE-045; a whole-pixel reference move at fractional zoom can change rounded width by 1 px and cause a resample; accepted display trade-off at checkpoint E | **Resolved** in 0.4.0 by `TextureSampling` (ngne#54): a repeat checker period tiles a quad exactly (0 of 7600 pixels off) and a linear ramp lies within 0.375 of bilinear, nearest staying the default (`ngne-040-gaps`). Linear has no mipmaps, so strong minification can alias. The checker is one repeating period since issue #13 (§6.4; `checker-period`: 0 of 246 views differ from the finite image on SwiftShader and Intel UHD); CPU resampling of references kept |

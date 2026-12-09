@@ -41,7 +41,6 @@ function document(): ViewportDocument & { asked: string[] } {
 const plain = (frame: string) => frameKey(frame);
 
 function setup(options: { onError?(error: unknown): void } = {}) {
-    const renderer = new FakeRenderer();
     const scene: Scene = {
         document: null,
         epoch: 0,
@@ -52,13 +51,16 @@ function setup(options: { onError?(error: unknown): void } = {}) {
     };
     const sources = new Map<string, PixelBuffer>();
     let made = 0;
+    const renderer = new FakeRenderer({
+        label: (pixels) => {
+            const label = `image ${++made}`;
+            sources.set(label, pixels as PixelBuffer);
+            return label;
+        },
+    });
     const slots = new ViewportSlots(scene, {
         target: renderer,
-        bitmap: async (pixels) => {
-            const label = `image ${++made}`;
-            sources.set(label, pixels);
-            return bitmap(label);
-        },
+        bitmap: async (pixels) => bitmap(`checker ${pixels.width}x${pixels.height}`),
         rendererFailed: () => false,
         onChange: () => {},
         onError:

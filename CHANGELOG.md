@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Viewport: raw pixel uploads
+
+- The viewport writes frames and the playback grid into their GPU textures as raw pixels, with
+  `@ngne/core`'s editable textures, instead of making an image of each frame first. While you
+  draw, only the part of the frame the stroke changed is sent. What the viewport shows is
+  unchanged, translucent pixels included.
+
 ## 1.2.0 – 2026-12-05
 
 ### Export: combined atlas

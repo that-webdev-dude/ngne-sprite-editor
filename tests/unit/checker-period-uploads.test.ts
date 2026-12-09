@@ -36,8 +36,8 @@ function setup() {
     };
     const slots = new ViewportSlots(scene, {
         target: renderer,
-        // The label is the image's size: a period of squares of `size` is 2 × size square.
         bitmap: async (pixels) => bitmap(`${pixels.width}x${pixels.height}`),
+        // The label is the image's size: a period of squares of `size` is 2 × size square.
         rendererFailed: () => false,
         onChange: () => undefined,
         onError: (error) => {
