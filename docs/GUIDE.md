@@ -104,10 +104,11 @@ a drag cancels it and preserves the size operation's reference geometry.
 
 A reference sits behind or in front of **all** pixel layers, never between them. It cannot be
 painted on and appears in neither the CPU composite, the preview panel nor any export. The
-display source is limited to 4096 pixels per side and resampled after zoom settles, with a
-16 MP total display budget; enlarging beyond the display source uses nearest sampling.
-Moving at a fractional zoom can change its rounded display width by a pixel and resample it
-after 100 ms; this accepted display trade-off changes neither the source PNG nor exports (F75).
+display source is limited to 4096 pixels per side, with a 16 MP total display budget. From
+half its size on screen upward, enlarged included, it is drawn smoothly by the GPU, so zooming
+and moving show it at once. Smaller, it is resampled 100 ms after zoom settles; there, moving at
+a fractional zoom can change its rounded display width by a pixel and resample it after
+100 ms; this accepted display trade-off changes neither the source PNG nor exports (F75).
 See [SPEC §7.6](SPEC.md#76-reference-layers-c3).
 
 ## Export

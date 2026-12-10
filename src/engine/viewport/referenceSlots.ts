@@ -1,5 +1,5 @@
 import type { PixelBuffer } from "../../core/model";
-import type { UploadQueue } from "../UploadQueue";
+import type { TextureSampling, UploadQueue } from "../UploadQueue";
 import { documentRect, QUAD_LAYER } from "./geometry";
 import type { DeviceRect, Quad } from "./geometry";
 import type { ViewportReference, ViewportView } from "./types";
@@ -8,12 +8,15 @@ import type { ViewportReference, ViewportView } from "./types";
 // holds, at which size its image is uploaded, and the quads that draw them. No DOM and no NGNE:
 // the image of an upload is made by the host (`ReferenceHost.referenceBitmap`).
 //
-// NGNE samples nearest (SPEC §6.2 #6), so a reference is uploaded at the size it has on screen,
-// resampled on the CPU: the quad's device rectangle is the texture's size, texel for device
-// pixel. A change of that size (a zoom, a new scale) is uploaded once it has stayed the same for
-// `RESAMPLE_QUIET_MS`; meanwhile the texture uploaded before is drawn over the new rectangle, as
-// a slot keeps showing its previous texture until a replacement is published. A layer whose
-// slot holds nothing of its image yet is uploaded at once and drawn once that upload resolves.
+// Issue #14 (NGNE 0.4.0 `TextureSampling`): a reference on screen at half its display source's
+// size or more is the display source itself, drawn with linear filtering, so a zoom or a move
+// there uploads nothing. Smaller, linear filtering would alias (NGNE has no mipmaps), so the
+// reference is resampled on the CPU to the size it has on screen and drawn nearest, texel for
+// device pixel. A change of that size (a zoom, a new scale) is uploaded once it has stayed the
+// same for `RESAMPLE_QUIET_MS`; meanwhile the texture uploaded before is drawn over the new
+// rectangle, as a slot keeps showing its previous texture until a replacement is published. A
+// layer whose slot holds nothing of its image yet, or that is to show its display source, is
+// uploaded at once and drawn once that upload resolves.
 
 /** Number of reference slots: a document has at most four reference layers (SPEC §5.1). */
 export const REFERENCE_SLOT_COUNT = 4;
@@ -23,6 +26,14 @@ export const MAX_DISPLAY_SIDE = 4096;
 export const REFERENCE_TEXEL_BUDGET = MAX_DISPLAY_SIDE * MAX_DISPLAY_SIDE;
 /** A new size on screen is resampled once it has held this long (SPEC §7.6). */
 export const RESAMPLE_QUIET_MS = 100;
+/**
+ * The smallest size on screen, as a share of the display source on each side, that is drawn
+ * from the display source with linear filtering (issue #14); a smaller one is resampled on
+ * the CPU.
+ */
+export const MIN_FILTERED_SHARE = 0.5;
+
+const LINEAR: TextureSampling = { filter: "linear" };
 
 /** The texture ID of a reference slot. */
 export function referenceSlotId(index: number): string {
@@ -74,10 +85,10 @@ export function referenceDeviceRect(view: ViewportView, reference: ViewportRefer
 }
 
 /**
- * The texture sizes of `references` in `view` (SPEC §7.6): each its size on screen, or its
- * display source when that is smaller on either side (NGNE then magnifies it); when they come
- * to more than `REFERENCE_TEXEL_BUDGET` texels together, all are scaled down by one factor
- * until they fit.
+ * The texture sizes of `references` in `view` (SPEC §7.6): each its display source when its
+ * size on screen is at least `MIN_FILTERED_SHARE` of it on both sides (NGNE filters it),
+ * otherwise its size on screen; when they come to more than `REFERENCE_TEXEL_BUDGET` texels
+ * together, all are scaled down by one factor until they fit.
  */
 export function textureSizes(
     view: ViewportView,
@@ -86,7 +97,8 @@ export function textureSizes(
     const sizes = references.map((reference) => {
         const display = displaySize(reference.image);
         const rect = referenceDeviceRect(view, reference);
-        return rect.width > display.width || rect.height > display.height
+        return rect.width >= display.width * MIN_FILTERED_SHARE &&
+            rect.height >= display.height * MIN_FILTERED_SHARE
             ? display
             : { width: rect.width, height: rect.height };
     });
@@ -97,6 +109,34 @@ export function textureSizes(
         width: Math.max(1, Math.floor(size.width * factor)),
         height: Math.max(1, Math.floor(size.height * factor)),
     }));
+}
+
+/** The texture of a reference in a view (issue #14). */
+export interface ReferenceTexture extends PixelSize {
+    /** Drawn with linear filtering: anything but a CPU resample to the size on screen. */
+    filtered: boolean;
+    /** The display source itself, at its own size. */
+    whole: boolean;
+}
+
+/**
+ * The textures of `references` in `view`: the sizes of `textureSizes`, each drawn with linear
+ * filtering unless it is a CPU resample to the size on screen, which maps texel to device pixel
+ * and is drawn nearest.
+ */
+export function referenceTextures(
+    view: ViewportView,
+    references: readonly ViewportReference[],
+): ReferenceTexture[] {
+    const sizes = textureSizes(view, references);
+    return references.map((reference, at) => {
+        const { width, height } = sizes[at]!;
+        const display = displaySize(reference.image);
+        const rect = referenceDeviceRect(view, reference);
+        const whole = width === display.width && height === display.height;
+        const filtered = whole || width !== rect.width || height !== rect.height;
+        return { width, height, filtered, whole };
+    });
 }
 
 /** What an upload put into a reference slot: the key of its image and its size. */
@@ -110,8 +150,16 @@ export interface ReferenceTag {
 
 /** What the reference slots need of their renderer instance. */
 export interface ReferenceHost {
-    /** Makes the image of a reference: `image` resampled to `width` × `height`. */
-    referenceBitmap(image: PixelBuffer, width: number, height: number): Promise<ImageBitmap>;
+    /**
+     * Makes the image of a reference: `image` resampled to `width` × `height`; `filtered` when
+     * it is drawn with linear filtering (`ReferenceSources.bitmap`).
+     */
+    referenceBitmap(
+        image: PixelBuffer,
+        width: number,
+        height: number,
+        filtered: boolean,
+    ): Promise<ImageBitmap>;
     /** Test hook: when it returns a promise, the upload of `slot` starts after it. */
     gate(slot: string): Promise<void> | undefined;
     /** Every slot failed for good: only a fresh renderer can show the references. */
@@ -137,6 +185,18 @@ interface SlotState {
     blanked: boolean;
     /** `texture()` failed here: the slot takes no more uploads on this renderer. */
     disabled: boolean;
+}
+
+/** The texture a reference wants in a view. */
+interface Wanted {
+    reference: ViewportReference;
+    size: PixelSize;
+    /** Drawn with linear filtering: anything but a CPU resample to the size on screen. */
+    filtered: boolean;
+    /** The display source itself, at its own size: uploaded without waiting for the size. */
+    whole: boolean;
+    /** The epoch, image, size and sampling: what an upload of it is asked for as. */
+    spec: string;
 }
 
 /** One number per image object, so a key names the image and not only the layer. */
@@ -215,22 +275,18 @@ export class ReferenceSlots {
             state.layerId = null;
             this.#blank(index);
         }
-        const sizes = textureSizes(this.#scene.view, references);
         const resample: string[] = [];
-        for (const [at, reference] of references.entries()) {
-            const index = this.#slotFor(reference.id);
+        for (const wanted of this.#wanted(references)) {
+            const index = this.#slotFor(wanted.reference.id);
             if (index < 0) continue;
-            const size = sizes[at]!;
-            const key = referenceKey(reference);
-            const spec = `${this.#scene.epoch}/${key}/${size.width}x${size.height}`;
             const state = this.#slots[index]!;
-            if (state.requested === spec) continue;
-            if (this.#holds(index, key, state)) {
-                // The same image at another size: resampled once the size holds.
-                resample.push(`${index}:${spec}`);
+            if (state.requested === wanted.spec) continue;
+            if (!wanted.whole && this.#holds(index, referenceKey(wanted.reference), state)) {
+                // The same image resampled to another size: once the size holds.
+                resample.push(`${index}:${wanted.spec}`);
                 continue;
             }
-            this.#request(index, reference, size, spec);
+            this.#request(index, wanted);
         }
         this.#scheduleResample(resample.join("\n"));
     }
@@ -313,6 +369,18 @@ export class ReferenceSlots {
         return shown || asked;
     }
 
+    /** The texture each of `references` wants in the view. */
+    #wanted(references: readonly ViewportReference[]): Wanted[] {
+        const { view, epoch } = this.#scene;
+        return referenceTextures(view, references).map((texture, at) => {
+            const reference = references[at]!;
+            const { width, height, filtered, whole } = texture;
+            const sampling = filtered ? "linear" : "nearest";
+            const spec = `${epoch}/${referenceKey(reference)}/${width}x${height}/${sampling}`;
+            return { reference, size: { width, height }, filtered, whole, spec };
+        });
+    }
+
     /** The slot kept for a layer, or a free one taken for it; -1 when none is left. */
     #slotFor(layerId: string): number {
         const kept = this.#slots.findIndex((state) => state.layerId === layerId);
@@ -338,30 +406,29 @@ export class ReferenceSlots {
     /** Uploads every reference whose size on screen is not the size of its slot's image. */
     #resample(): void {
         if (this.#disposed) return;
-        const references = this.#references();
-        const sizes = textureSizes(this.#scene.view, references);
-        for (const [at, reference] of references.entries()) {
-            const index = this.#slots.findIndex((state) => state.layerId === reference.id);
+        for (const wanted of this.#wanted(this.#references())) {
+            const index = this.#slots.findIndex((state) => state.layerId === wanted.reference.id);
             if (index < 0) continue;
-            const size = sizes[at]!;
-            const spec = `${this.#scene.epoch}/${referenceKey(reference)}/${size.width}x${size.height}`;
-            if (this.#slots[index]!.requested !== spec) this.#request(index, reference, size, spec);
+            if (this.#slots[index]!.requested !== wanted.spec) this.#request(index, wanted);
         }
     }
 
-    #request(index: number, reference: ViewportReference, size: PixelSize, spec: string): void {
+    #request(index: number, wanted: Wanted): void {
         const state = this.#slots[index]!;
         const slot = referenceSlotId(index);
-        state.requested = spec;
+        state.requested = wanted.spec;
         state.used = true;
         state.blanked = false;
         const { epoch } = this.#scene;
+        const { reference, size, filtered } = wanted;
         const key = referenceKey(reference);
         const { image } = reference;
         this.#queue.request(slot, async () => {
             await this.#host.gate(slot);
-            const bitmap = await this.#host.referenceBitmap(image, size.width, size.height);
-            return { bitmap, tag: { epoch, key, width: size.width, height: size.height } };
+            const { width, height } = size;
+            const bitmap = await this.#host.referenceBitmap(image, width, height, filtered);
+            const tag = { epoch, key, width, height };
+            return filtered ? { bitmap, tag, sampling: LINEAR } : { bitmap, tag };
         });
     }
 

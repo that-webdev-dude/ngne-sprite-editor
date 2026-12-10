@@ -391,8 +391,8 @@ Facts below were read from `@ngne/core` 0.2.1 source and contracts and confirmed
 technical review. SE-002 measures the ones marked ⚠ before any ticket builds on them. The
 migration to 0.3.0 changed the rows of §6.1 and §6.2 it names; the others hold for 0.3.0.
 The migration to 0.4.0 (through 0.3.1) only added API: §6.1 holds unchanged but for the
-`TextureSampling` that `ed:checker` passes since issue #13 (§6.4) and the editable textures the
-frame slots use since issue #9, and §6.2 rows 2, 6 and 7 name what 0.3.1 and 0.4.0 changed. Row 7 also gives 0.5.0's snapping rule, which decides how
+`TextureSampling` that `ed:checker` passes since issue #13 and the reference slots since
+issue #14 (§6.4), and the editable textures the frame slots use since issue #9, and §6.2 rows 2, 6 and 7 name what 0.3.1 and 0.4.0 changed. Row 7 also gives 0.5.0's snapping rule, which decides how
 exported rectangles land in a game on that version (§9.2); the editor is not on 0.5.0.
 Each addition that could retire a workaround is recorded in §6.8.
 
@@ -403,7 +403,7 @@ All symbols are exported from the package root.
 | API                                                   | Use                                        |
 | ----------------------------------------------------- | ------------------------------------------ |
 | `WebGPURenderer.create(canvas, w, h, onError, signal?)` | Editing viewport; the signal cancels a create when the viewport is disposed (0.3.0) |
-| `renderer.texture(id, ImageBitmap, signal?, sampling?)` | Upload `ed:checker`, `ed:ref:0..3` and `pv:atlas` whole; `sampling` (0.4.0) only for `ed:checker`'s `repeat` |
+| `renderer.texture(id, ImageBitmap, signal?, sampling?)` | Upload `ed:checker`, `ed:ref:0..3` and `pv:atlas` whole; `sampling` (0.4.0) for `ed:checker`'s `repeat` and the `linear` reference textures (issue #14) |
 | `renderer.createTexture(id, w, h, signal?)`, `renderer.updateTexture(id, RgbaPixels, region, signal?)` | Frame slots and `ed:play`: an editable texture per size, written in place from CPU buffers as raw RGBA8, whole or as a region (0.3.1; issue #9) |
 | `renderer.releaseTexture(id)`                         | Free a slot that becomes unused (0.3.0)    |
 | `renderer.resize(w, h)`                               | Follow the viewport element's size in place (0.3.0) |
@@ -422,7 +422,7 @@ All symbols are exported from the package root.
 | 3  | A second `texture()` call for an ID rejects the first as superseded       | Single-flight, latest-wins upload queue per slot                   |
 | 4  | 0.2.1: manually registered textures cannot be released, only replaced; NGNE retains a bitmap copy per slot. 0.3.0: `releaseTexture(id)` removes the registration and its copy at once and invalidates pending work for the ID | Fixed, bounded slot IDs; an unused slot is released (0.2.1: replaced by a 1×1 image) |
 | 5  | A frame referencing a texture that is not ready is skipped entirely and reported | Frame builders reference only slots whose first upload resolved |
-| 6  | Sampler is nearest, clamp-to-edge; one blend (premultiplied source-over); tint is a multiply. 0.4.0: nearest and clamp are the default; a registration may choose `TextureSampling` (`linear`, `repeat`) | Blend modes, onion tint and smooth reference scaling happen on the CPU. `ed:checker` is registered with `repeat` and holds one period of the pattern (§6.4); every other registration keeps the default (§6.8) |
+| 6  | Sampler is nearest, clamp-to-edge; one blend (premultiplied source-over); tint is a multiply. 0.4.0: nearest and clamp are the default; a registration may choose `TextureSampling` (`linear`, `repeat`) | Blend modes and onion tint happen on the CPU. `ed:checker` is registered with `repeat` and holds one period of the pattern (§6.4); a reference slot is registered `linear` except when it holds a CPU downscale to its size on screen (§6.4, §7.6; issue #14); every other registration keeps the default (§6.8) |
 | 7  | 0.2.1–0.3.1: `Frame` rounds sprite **centres** when `camera.pixelSnap` is true (the default). 0.4.0: it rounds the quad's corner, so integer-sized quads, odd and flipped included, cover whole pixels; even-sized unrotated quads and `pixelSnap = false` are unchanged. 0.5.0 (ngne#64): an odd extent snaps from the rounded centre again, at corner `round(c) − ceil(n/2)` for an extent of `n` render pixels, still on whole pixels; even extents and `pixelSnap = false` are unchanged | Viewport and preview disable snapping and place quads from an integer top-left; exported rects are even-sized (§9.2): unrotated or quarter-turned at a whole-number scale they land on the same pixels on 0.3.x, 0.4.0 and 0.5.0, where an odd size lands differently on each ⚠ |
 | 8  | Clear colour is opaque                                                    | Checkerboard and preview backgrounds are drawn as sprites/rects    |
 | 9  | Images are straight alpha, sRGB, decoded without conversion               | Build bitmaps from `ImageData` with `premultiplyAlpha: "none"`     |
@@ -519,7 +519,7 @@ Texture slots (IDs are fixed for the life of a renderer)
 | `ed:checker`     | One checkerboard period (2 × 2 squares), `repeat`    | Checker setting changes            |
 | `ed:f:0..7`      | Frame cache: composites keyed by `frameId:variant`, raw | A needed key is absent or stale |
 | `ed:play`        | Atlas of the playing range (editor playback), raw    | Playback starts                    |
-| `ed:ref:0..3`    | Reference images, pre-scaled on the CPU (§7.6)       | Zoom settles, reference changes    |
+| `ed:ref:0..3`    | Reference images: the display source, `linear`, or a CPU downscale (§7.6) | Reference changes; a downscale's size settles |
 
 - The checkerboard (issue #13): `ed:checker` holds one period, `2 × size` document pixels on a side
   with colour `a` top-left, registered with `TextureSampling` `{ address: "repeat" }` (NGNE
@@ -553,7 +553,7 @@ Texture slots (IDs are fixed for the life of a renderer)
   drawn as either key, and a grid of other frames is not drawn from while it is written).
 - The checker period and references stay bitmaps replaced whole with `texture()`, which keeps
   the previous image drawn until the new one resolves at any size: a period of another size
-  and a reference resampled at every zoom would otherwise go blank while made again. NGNE
+  and a reference resampled at a new size would otherwise go blank while made again. NGNE
   0.3.0's capture of bitmap sources (2D readback) is not used: under software 2D (SwiftShader,
   CI) it put 3580 of 65 024 translucent texels beyond the ±1 contract of §6.7 / SE-011 (worst
   1.47; `tests/e2e/se-011-translucency.spec.ts`).
@@ -585,17 +585,28 @@ Reference slots (SE-045; §7.6):
   display sources of images it no longer shows are closed once no upload is
   being made from them, also when the next document has no reference at all.
 - Each decoded source becomes its display source once (≤ 4096 px per side, a high-quality
-  downscale); an upload is the display source resampled to the reference's device rectangle,
-  `[round(originX + x × zoom), round(originY + y × zoom)]` to the rounded far edges, so a
-  texel lands on a device pixel. When that rectangle is larger than the display source on
-  either side, the display source is uploaded as is. Above 16 MP (4096 × 4096 texels) in all,
-  every reference's size is scaled by one factor.
-- A layer whose slot holds nothing of its image is uploaded at once; a new size on screen (a
-  zoom, a new scale) is uploaded once it has held for 100 ms, and until then the texture
-  uploaded before is drawn over the new rectangle. A slot is drawn only when its published
-  texture is of the layer's own image in this document. The quad is clipped to the document
-  rectangle (UV sub-rectangle) and drawn with `alpha` = opacity / 255 at layer 2 or 6. The
-  viewport is not settled while a resample waits.
+  downscale, made from the premultiplied image so that it resamples premultiplied alpha). The
+  reference's device rectangle is `[round(originX + x × zoom), round(originY
+  + y × zoom)]` to the rounded far edges. When it is at least half the display source on
+  both sides (`MIN_FILTERED_SHARE`), the upload is the display source itself, registered
+  with `TextureSampling` `{ filter: "linear" }` (issue #14). Otherwise it is the display
+  source resampled on the CPU to the device rectangle, so a texel lands on a device pixel,
+  registered with the default (nearest). Above 16 MP (4096 × 4096 texels) in all, every
+  reference's texture size is scaled by one factor, and the textures are drawn `linear`.
+- NGNE interpolates straight-alpha texels before it premultiplies them, so a texture drawn
+  `linear` whose image has a transparent texel (alpha 0) is uploaded with each transparent
+  texel coloured as the alpha-weighted mean of its eight neighbours that are not transparent
+  (`engine/viewport/referenceBleed`; alpha unchanged), as a straight-alpha bitmap
+  (`premultiplyAlpha: "none"`). The bled display source is made once per source, from the
+  decoded pixels, or read back from a 2D canvas when the display source was downscaled; a
+  texture scaled for the 16 MP budget is read back and bled at each upload.
+- A layer whose slot holds nothing of its image, or whose texture is to be the display
+  source, is uploaded at once; a new CPU downscale size (a zoom, a new scale, a move that
+  changes the rounded size) is uploaded once it has held for 100 ms, and until then the
+  texture uploaded before is drawn over the new rectangle. A slot is drawn only when its
+  published texture is of the layer's own image in this document. The quad is clipped to the
+  document rectangle (UV sub-rectangle) and drawn with `alpha` = opacity / 255 at layer 2 or
+  6. The viewport is not settled while a resample waits.
 
 Onion skins (SE-025; §7.5):
 - The app gives the viewport the ghosts of the shown document's active frame
@@ -841,7 +852,8 @@ findings): resolved, partly resolved or still applicable. A resolved gap whose w
 still in use keeps it until its removal is decided, each in its own issue. The 0.2.1 evidence
 is kept. `ngne-040-gaps` is `tests/e2e/ngne-040-gaps.spec.ts`, whose tests pass on 0.4.0 and
 fail on 0.3.0; its figures are from SwiftShader and Intel UHD. Issue #9 adopted 0.3.1's raw
-`updateTexture` for the frame slots and `ed:play` (row 2).
+`updateTexture` for the frame slots and `ed:play` (row 2). Issue #14 adopted 0.4.0's linear
+filtering for the reference slots (row 5).
 
 | Gap in NGNE 0.2.1 | Workaround actually used | Evidence from runs 1–4 | Status with 0.4.0 |
 | ----------------- | ------------------------ | ---------------------- | ----------------- |
@@ -849,7 +861,7 @@ fail on 0.3.0; its figures are from SwiftShader and Intel UHD. Issue #9 adopted 
 | Whole-image asynchronous uploads, superseded calls and GPU validation round trips | Single-flight latest-wins queue, whole-slot uploads, cached frames and playback grid; Canvas2D stroke echo until NGNE submits the change | SE-002 Q1–2; RTX 4060 stroke p95 34.1 ms without echo, 20.2 ms with it (2026-10-15). Upload frame switch, reference p95 (2026-11-21): Intel UHD 12.5 ms, RTX 4060 22.7 ms; both meet 50 ms ([record](perf/2026-11-21.md)); on the raw path (2026-12-09): 19.0 ms and 22.3 ms ([record](perf/2026-12-09.md)) | **Partly resolved.** 0.3.0's `createTexture` + `updateTexture` were not adopted: its 2D readback capture put 3580 of 65 024 translucent texels beyond ±1 under SwiftShader (worst 1.47; `texture()` 0, worst 0.50). Reported to NGNE as an engine gap; 0.3.1's raw RGBA8 `updateTexture` (ngne#49) closes it: 0 of 65 024 translucent texels beyond ±1 sent whole, 0 of 46 000 sent as a region (worst 0.498 SwiftShader, 0.996 Intel UHD; `texture()` the same), `ngne-040-gaps`. **Adopted** by issue #9 for the frame slots and `ed:play` (§6.4): editable textures written in place, a live stroke's region alone; the editor's gate passes through it (`se-011-translucency` on SwiftShader: 0 of 65 024 translucent texels beyond ±1 sent whole, 0 of 46 000 sent as a region, worst 0.498). The checker, references and `pv:atlas` keep `texture()`, which shows the previous image until the new one resolves at any size. No workaround retired: single-flight latest-wins queue kept (NGNE's 32 pending updates, newest image only), frame cache kept (a cached frame switch uploads nothing), playback grid kept (no upload per step), stroke echo kept: issue #9 measured the stroke on the raw path with the echo (14.3 / 12.5 ms, 2026-12-09), not without it |
 | No blend modes or non-multiply tint | CPU layer/cel compositor and CPU onion tint | SE-010, SE-025 and SE-061; tint moves black toward red/blue, which a multiply cannot do (§7.5) | **Still applicable.** 0.4.0 adds no blend mode or tint |
 | Fixed renderer size, no public create abort; canvases share their WebGPU context | Serialized replacement on a new canvas, keep the old canvas until the new one draws | SE-002 Q4: replacement medians 34.3–50.5 ms on reference GPUs; only a ready, drawn canvas is swapped in | **Resolved** in 0.3.0. `resize` in the `ResizeObserver` task, no replacement for a size change; `create` cancelled by the viewport's signal, creates no longer serialized. One canvas per renderer and the swap stay for failed or stuck renderers only. Unchanged in 0.4.0 (`se-011-lifecycle`, `se-011-renderer`) |
-| No repeat addressing or linear filtering | Finite checker texture; CPU resample reference display images after zoom settles | SE-011, SE-045; a whole-pixel reference move at fractional zoom can change rounded width by 1 px and cause a resample; accepted display trade-off at checkpoint E | **Resolved** in 0.4.0 by `TextureSampling` (ngne#54): a repeat checker period tiles a quad exactly (0 of 7600 pixels off) and a linear ramp lies within 0.375 of bilinear, nearest staying the default (`ngne-040-gaps`). Linear has no mipmaps, so strong minification can alias. The checker is one repeating period since issue #13 (§6.4; `checker-period`: 0 of 246 views differ from the finite image on SwiftShader and Intel UHD); CPU resampling of references kept |
+| No repeat addressing or linear filtering | Finite checker texture; CPU resample reference display images after zoom settles | SE-011, SE-045; a whole-pixel reference move at fractional zoom can change rounded width by 1 px and cause a resample; accepted display trade-off at checkpoint E | **Resolved** in 0.4.0 by `TextureSampling` (ngne#54): a repeat checker period tiles a quad exactly (0 of 7600 pixels off) and a linear ramp lies within 0.375 of bilinear, nearest staying the default (`ngne-040-gaps`). Linear has no mipmaps, so strong minification can alias. The checker is one repeating period since issue #13 (§6.4; `checker-period`: 0 of 246 views differ from the finite image on SwiftShader and Intel UHD). **Adopted** for references by issue #14 (§7.6, `reference-filtering`): the display source drawn `linear` from half its size on screen up, which retires the resample after the zoom settles there (and F75's 1 px resample); the CPU downscale kept below half, where linear filtering without mipmaps aliases (zone plate 4096 → 500: mean error 59.8 against 5.5). Linear filtering interpolates straight alpha, which darkens the edges of transparency (bias −1.18 at 4×); transparent texels are coloured from their neighbours before upload (bias −0.02) |
 | No camera zoom | Scale sprite sizes and positions while building frames | SE-002 Q3 and SE-012: device-pixel mapping checked at fractional DPR (§6.4) | **Resolved** in 0.4.0 by `Camera.zoom` (ngne#53): where the document's edges fall on whole device pixels (scales 1–4) a zoomed camera draws the same device pixels as this scaling; at scales 0.5, 1.1, 1.25, 1.5, 2.5 and 3.75, 30–1990 pixels of a 37 × 23 document differ, because the viewport rounds the document rectangle to whole device pixels and the camera does not (`ngne-040-gaps`). Scaling kept |
 | No texture readback | Export CPU composites; read the canvas in-page immediately after render for tests | SE-002 Q7, SE-053 conformance; opaque readback exact on both reference GPUs | **Still applicable.** 0.4.0 has no readback API |
 | Centre snapping misaligns odd-sized sprites | Disable snapping in editor/preview; even-pad export rectangles and round generated-helper placement | SE-002 Q9: odd default-snapped sprite differed on RTX 4060; exact quarter turns and alpha tolerance covered by conformance | **Resolved** in 0.4.0 by corner snapping (ngne#51): a 5 × 3 quad at fractional centres, flipped on either axis or both, maps every texel to one pixel with snapping on; 0.3.0 failed the flipped cases (`ngne-040-gaps`). Snapping stays off in the editor and atlas rectangles stay even (§9.2): even sizes land on the same pixels on 0.3.x, 0.4.0 and 0.5.0, whose ngne#64 snaps odd sizes from the rounded centre again, a third rule for them (issue #16) |
@@ -1518,12 +1530,15 @@ Recorded by SE-025 (`core/onion`, `app/onion`; the display path is in §6.4):
 - Decoding uses the same lossless PNG path as import (§8), so colours match. For display the
   decoded source is first limited to 4096 px per side (one-off high-quality downscale); the
   original bytes are kept in the project file.
-- Display quality: NGNE samples nearest, so 100 ms after zoom settles the editor resamples the
-  display source on the CPU to its on-screen device-pixel size (`createImageBitmap` with
-  `resizeQuality: "high"`, `premultiplyAlpha: "premultiply"`, `colorSpaceConversion: "none"`).
-  When that size exceeds the display source, the display source is uploaded as is and NGNE
-  magnifies it with nearest sampling. Total reference texels across the four slots are limited
-  to 16 MP; larger requests are scaled down proportionally.
+- Display quality (issue #14): from half the display source's size on screen upward, NGNE
+  draws the display source with linear filtering (`TextureSampling`, 0.4.0), magnified
+  included, so a zoom or a move there uploads nothing. Below half, linear filtering would
+  alias (NGNE has no mipmaps), so 100 ms after the size on screen settles the editor resamples
+  the display source on the CPU to that size (`createImageBitmap` with `resizeQuality:
+  "high"`, `premultiplyAlpha: "premultiply"`, `colorSpaceConversion: "none"`), drawn nearest.
+  The transparent texels of a texture drawn linear take their neighbours' colour, since NGNE
+  filters straight alpha (§6.4). Total reference texels across the four slots are limited to
+  16 MP; larger requests are scaled down proportionally.
 - Sprite operations: canvas size, crop, trim and sprite size adjust `x`, `y` and `scale` so the
   reference stays over the same content. Flip and rotate canvas leave reference layers untouched.
 
@@ -1600,6 +1615,39 @@ Recorded by SE-046 (`app/references/referenceMove`, `referenceTransform`, `refer
   undo/redo of that size change. This preserves the reference geometry of Canvas Size,
   Sprite Size, crop and trim instead of overwriting it with the drag's old coordinates
   (checkpoint E).
+
+Recorded by issue #14 (`tests/e2e/reference-filtering.spec.ts`, a bare renderer; 2026-12-10,
+Intel UHD; SwiftShader and the RTX 4060 within 0.04 of it, the RTX's worst at 4× 1.15): each path's mean absolute error per colour
+channel (0–255) against the exact result in premultiplied alpha, the bilinear interpolation
+of the source when magnified and its area average when minified, drawn over grey. "CPU" is
+the path before the issue (a resample to the size on screen, nearest when magnified);
+"linear" draws the display source as it was made (premultiplied) with linear filtering;
+"bled" draws it with its transparent texels coloured from their neighbours. The pixels of
+every path are attached to the test's report.
+
+| Case (source → side on screen, px) | CPU | Linear | Bled | Chosen |
+| ---------------------------------- | --- | ------ | ---- | ------ |
+| Magnified: gradient 24 → 96, 24 → 60; zone plate 64 → 160 | 2.35, 2.51, 31.8 (blocks) | 0.26, 0.24, 0.28; worst 0.88 | — | Linear |
+| Down to half: gradient 256 → 192; zone plate 256 → 192, 256 → 128 | 0.30, 6.65, 0.37 | 0.30, 6.54, 0.25 | — | Linear |
+| Below half: zone plate 256 → 96, 1024 → 200, 4096 → 500, 4096 → 128; gradient 4096 → 500 | 11.5, 9.47, 5.47, 1.74; 0.17 | 32.1, 57.0, 59.8, 52.7; 0.11 | — | CPU downscale |
+| Translucent, magnified: disc with a translucent band 32 → 128, 32 → 80 | 2.03, 2.12 (blocks) | 1.38, 1.39; bias −1.18, −1.20; 2044 and 804 px beyond ±4 | 0.28, 0.28; bias −0.02, −0.03; 270 and 90 px | Linear, bled |
+| Translucent, down to half: 256 → 192 | 0.09 | 0.21; worst 46 | 0.08; worst 12.7 | Linear, bled |
+| Translucent, below half: 256 → 64 | 0.035 | 0.82 | 0.71 | CPU downscale |
+
+- Bleeding leaves the straight-alpha interpolation between translucent texels of different
+  colours and alphas: the translucent band beside the opaque disc, worst 29.6 at 4×. NGNE's
+  contract states it; a premultiplied filtering path would be NGNE's.
+- Near half size linear filtering steps hard edges more than the CPU resample: yellow and
+  transparent stripes 8 px wide, 4096 → 2100, mean 2.70 against 1.40 (worst 27 against 14);
+  4096 → 3000, 1.05 against 1.04.
+- The one-off downscale of a source over 4096 px resampled straight alpha (Chrome resizes an
+  `ImageData` before it premultiplies it), which darkened its transparent edges on every path:
+  yellow and transparent stripes 8 px wide, 4400 × 64, bias −3.33 against the area average of
+  the source (CPU path at 4400 → 2100: −3.36). It is made from the premultiplied image since
+  issue #14: bias −0.001. Read back and bled, such a display source drawn linear shows bias
+  +0.014 against its own texels (worst 1.0), as one within 4096 px does (−0.04).
+- The 1 px resample of F75 now happens only below half size, where a move at a fractional zoom
+  can still change the rounded size of the CPU downscale.
 
 ### 7.7 Sprite operations
 

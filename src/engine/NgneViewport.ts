@@ -477,8 +477,8 @@ export class NgneViewport implements ViewportPort {
                     onStuck: (stuck) => this.#stuck(stuck),
                     onLifecycle: (instance, event) => this.#lifecycle(instance, event),
                     gate: (slot) => this.probe.uploadGate?.(slot),
-                    referenceBitmap: (image, width, height) =>
-                        this.#referenceSources.bitmap(image, width, height),
+                    referenceBitmap: (image, width, height, filtered) =>
+                        this.#referenceSources.bitmap(image, width, height, filtered),
                 },
                 this.#lifetime.signal,
             );

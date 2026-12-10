@@ -154,9 +154,15 @@ export interface SlotsHost {
     bitmap(pixels: PixelBuffer): Promise<ImageBitmap>;
     /**
      * Makes the upload source of a reference (SE-045): `image` resampled on the CPU to
-     * `width` × `height` (SPEC §7.6). A host without it shows no reference.
+     * `width` × `height` (SPEC §7.6); `filtered` when it is drawn with linear filtering
+     * (issue #14). A host without it shows no reference.
      */
-    referenceBitmap?(image: PixelBuffer, width: number, height: number): Promise<ImageBitmap>;
+    referenceBitmap?(
+        image: PixelBuffer,
+        width: number,
+        height: number,
+        filtered: boolean,
+    ): Promise<ImageBitmap>;
     /** True once the renderer itself has failed: it rejects every upload from then on. */
     rendererFailed(): boolean;
     /** A slot changed what it shows: the scene has to be drawn again. */
@@ -230,9 +236,9 @@ export class ViewportSlots {
             onError: (slot, error) => this.#failed(slot, error),
         });
         this.references = new ReferenceSlots(scene, this.queue, {
-            referenceBitmap: (image, width, height) => {
+            referenceBitmap: (image, width, height, filtered) => {
                 if (!host.referenceBitmap) throw new Error("This viewport shows no references.");
-                return host.referenceBitmap(image, width, height);
+                return host.referenceBitmap(image, width, height, filtered);
             },
             gate: (slot) => host.gate(slot),
             onStuck: () => this.#reportStuck(),

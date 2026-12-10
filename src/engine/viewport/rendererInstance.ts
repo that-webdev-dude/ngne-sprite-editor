@@ -56,7 +56,12 @@ export interface InstanceHooks {
     /** Test hook: when it returns a promise, the upload of `slot` starts after it. */
     gate(slot: string): Promise<void> | undefined;
     /** Makes the upload source of a reference at a size (SE-045, `ReferenceSources`). */
-    referenceBitmap(image: PixelBuffer, width: number, height: number): Promise<ImageBitmap>;
+    referenceBitmap(
+        image: PixelBuffer,
+        width: number,
+        height: number,
+        filtered: boolean,
+    ): Promise<ImageBitmap>;
 }
 
 /** A renderer on its own canvas, with its texture slots. */
@@ -102,7 +107,8 @@ export class RendererInstance {
             onError: (error) => hooks.onError(error),
             onStuck: () => hooks.onStuck(this),
             gate: (slot) => hooks.gate(slot),
-            referenceBitmap: (image, width, height) => hooks.referenceBitmap(image, width, height),
+            referenceBitmap: (image, width, height, filtered) =>
+                hooks.referenceBitmap(image, width, height, filtered),
         });
         // Future transitions only: the viewport reads `status` for the present one.
         this.#unsubscribe = renderer.onLifecycle((event) => hooks.onLifecycle(this, event));

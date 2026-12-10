@@ -180,11 +180,12 @@ describe("ReferenceSlots", () => {
 
     it("resamples to a new size on screen only once it has held for 100 ms; the old texture is drawn meanwhile", async () => {
         const { scene, slots, uploads, land } = setup();
-        const source = image(64, 64);
-        scene.references = [reference("r1", source, { scale: 0.25 })];
+        // Below half the 256 px display source at every step but 8× (issue #14).
+        const source = image(256, 256);
+        scene.references = [reference("r1", source, { scale: 1 / 16 })];
         slots.sync();
         await land();
-        expect(uploads()).toEqual(["ed:ref:0<64x64@64x64"]);
+        expect(uploads()).toEqual(["ed:ref:0<256x256@64x64"]);
 
         // Zooming through steps: each a new size, none held for 100 ms.
         for (const scale of [2, 3]) {
@@ -197,34 +198,40 @@ describe("ReferenceSlots", () => {
             expect(slots.quads()[0]).toMatchObject({ texture: "ed:ref:0", width: 16 * scale });
         }
         expect(uploads()).toHaveLength(1);
-        // At 8×: 128 × 128 on screen, more than the 64 px source: the source as is, which the
-        // slot holds, so nothing waits.
+        // At 8×: 128 × 128 on screen, half the 256 px source: the source as is, uploaded at
+        // once, so nothing waits.
         scene.view = { ...scene.view, scale: 8 };
         slots.sync();
         expect(slots.waiting).toBe(false);
+        await settle();
+        expect(uploads()).toEqual(["ed:ref:0<256x256@64x64", "ed:ref:0<256x256@256x256"]);
         vi.advanceTimersByTime(RESAMPLE_QUIET_MS);
         await land();
-        expect(uploads()).toEqual(["ed:ref:0<64x64@64x64"]);
+        expect(uploads()).toHaveLength(2);
         scene.view = { ...scene.view, scale: 2 };
         slots.sync();
         vi.advanceTimersByTime(RESAMPLE_QUIET_MS);
         await land();
-        expect(uploads()).toEqual(["ed:ref:0<64x64@64x64", "ed:ref:0<64x64@32x32"]);
+        expect(uploads()).toEqual([
+            "ed:ref:0<256x256@64x64",
+            "ed:ref:0<256x256@256x256",
+            "ed:ref:0<256x256@32x32",
+        ]);
         expect(slots.shown()[0]).toEqual({ layerId: "r1", width: 32, height: 32 });
     });
 
     it("a zoom while a resample is being uploaded ends on the latest size, never the stale one", async () => {
         const { scene, slots, renderer, uploads, land } = setup();
-        scene.references = [reference("r1", image(256, 256), { scale: 0.125 })];
+        scene.references = [reference("r1", image(256, 256), { scale: 1 / 16 })];
         slots.sync();
         await land();
-        // 4×: 128 px on screen. Zoom to 2× and let the resample start, but not finish.
+        // 4×: 64 px on screen. Zoom to 2× and let the resample start, but not finish.
         scene.view = { ...scene.view, scale: 2 };
         slots.sync();
         vi.advanceTimersByTime(RESAMPLE_QUIET_MS);
         await settle();
-        expect(uploads()).toEqual(["ed:ref:0<256x256@128x128", "ed:ref:0<256x256@64x64"]);
-        // Meanwhile 3× (96 px) and then 8× (256 px), each held.
+        expect(uploads()).toEqual(["ed:ref:0<256x256@64x64", "ed:ref:0<256x256@32x32"]);
+        // Meanwhile 3× (48 px) and then 8× (128 px, half the source: the source itself).
         scene.view = { ...scene.view, scale: 3 };
         slots.sync();
         vi.advanceTimersByTime(RESAMPLE_QUIET_MS);
@@ -236,8 +243,8 @@ describe("ReferenceSlots", () => {
         await land();
         // The 3× request was replaced before it started; the slot ends at the 8× size.
         expect(uploads()).toEqual([
-            "ed:ref:0<256x256@128x128",
             "ed:ref:0<256x256@64x64",
+            "ed:ref:0<256x256@32x32",
             "ed:ref:0<256x256@256x256",
         ]);
         expect(slots.shown()[0]).toEqual({ layerId: "r1", width: 256, height: 256 });

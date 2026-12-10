@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Viewport: smooth reference images
+
+- Reference images are drawn smoothly by the GPU from half their size upward: enlarged, they no
+  longer show as blocks of pixels, and zooming or moving them there shows them at once instead
+  of re-scaling them after a pause. Smaller, they are still re-scaled 100 ms after the zoom
+  settles. The edges of references with transparent pixels are not darkened.
+- A reference image larger than 4096 pixels no longer shows darkened edges where it is
+  transparent.
+
 ### Viewport: raw pixel uploads
 
 - The viewport writes frames and the playback grid into their GPU textures as raw pixels, with
