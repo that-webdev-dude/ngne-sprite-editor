@@ -2,7 +2,8 @@
 
 A desktop browser editor for pixel-art sprites and frame animation, rendered with the NGNE
 WebGPU engine. Draw and transform pixels, arrange layers and animation tags, turn PNGs into
-sprites with deterministic quantization, keep reference images beside your work, and export
+sprites with deterministic quantization, keep reference images beside your work, drawn
+smoothly when enlarged, and export
 an atlas with typed helpers for an NGNE game, from one sprite or, with Export Combined Atlas,
 from several sprites of different sizes. Projects save locally as `.ngsprite` files;
 the production build also supports offline use as an installable PWA. The editor's shell and
