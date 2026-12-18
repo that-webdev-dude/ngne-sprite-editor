@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { BLEND_TOLERANCE } from "./blend-tolerance";
 import { collectErrors } from "./se-006-support";
 import {
     checkerAt,
@@ -18,9 +19,10 @@ import type { Mismatch } from "./se-011-support";
 import { collapsePreview } from "./se-054-support";
 
 // The pixel contract for translucent texels (SPEC §6.7, SE-011): a texel with alpha 1–254 is
-// shown blended over the checkerboard within ±1 per channel. NGNE 0.3.0's `updateTexture`
-// captures its source through the browser's 2D readback, whose premultiplied storage loses
-// precision at low alpha; this spec checks every alpha and every value of a channel through
+// shown blended over the checkerboard within ±1 per channel (1.06 on hardware, whose blend
+// rounds twice: `blend-tolerance.ts`). NGNE 0.3.0's `updateTexture` captures its source through
+// the browser's 2D readback, whose premultiplied storage loses precision at low alpha; this
+// spec checks every alpha and every value of a channel through
 // the viewport, both as a whole image and as a change of part of an image the texture holds
 // already. It is the gate of the editable frame slots, which since issue #9 take raw RGBA8
 // updates (NGNE 0.3.1): a history step sends the whole frame in place, and a change reported
@@ -115,7 +117,7 @@ test("every translucent value is shown within ±1 of its blend, sent whole and a
     const whole = await check(page, image);
     testInfo.annotations.push({
         type: "translucency (whole)",
-        description: `${whole.mismatches.length} device pixels beyond ±1, worst ${whole.worst}`,
+        description: `${whole.mismatches.length} device pixels beyond ±${BLEND_TOLERANCE}, worst ${whole.worst}`,
     });
 
     // A region: the frame holds an opaque image, and a part of it becomes translucent.
@@ -129,7 +131,7 @@ test("every translucent value is shown within ±1 of its blend, sent whole and a
     const part = await check(page, mixed);
     testInfo.annotations.push({
         type: "translucency (region)",
-        description: `${part.mismatches.length} device pixels beyond ±1, worst ${part.worst}`,
+        description: `${part.mismatches.length} device pixels beyond ±${BLEND_TOLERANCE}, worst ${part.worst}`,
     });
 
     expect(whole.mismatches.slice(0, 5)).toEqual([]);
@@ -175,7 +177,7 @@ test("every translucent value is shown within ±1 of its blend, sent as a region
     const part = await check(page, mixed, true);
     testInfo.annotations.push({
         type: "translucency (raw region)",
-        description: `${part.mismatches.length} device pixels beyond ±1, worst ${part.worst}`,
+        description: `${part.mismatches.length} device pixels beyond ±${BLEND_TOLERANCE}, worst ${part.worst}`,
     });
 
     // One update, of the region alone, into the texture made for the first image.

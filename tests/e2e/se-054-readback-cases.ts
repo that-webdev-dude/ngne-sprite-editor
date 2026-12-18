@@ -17,7 +17,7 @@ import {
 
 // SE-054: the preview canvas read back in `afterFrame` (SPEC §6.7) against the composite of the
 // frame it is paused on: opaque texels exact, transparent ones the background exactly, others
-// within ±1 of the blend over the background. This is the first GPU check of the sprite
+// within `BLEND_TOLERANCE` of the blend over the background. This is the first GPU check of the sprite
 // runtime with `pixelSnap` off and of its top-left placement at the canvas origin (SE-053
 // review). The tests are declared once per device pixel ratio (se-054-readback-*.spec.ts).
 

@@ -48,7 +48,7 @@ const translucent = (x: number, y: number): Rgba => [x, 255 - x, (x * 7 + y * 3)
 const opaque = (x: number, y: number): Rgba => [(x * 3) & 255, (y * 5) & 255, 90, 255];
 
 interface Precision {
-    /** Translucent texels with a channel beyond ±1 of the exact blend over the clear colour. */
+    /** Translucent texels with a channel beyond `tolerance` of the blend over the clear. */
     beyond: number;
     /** Worst error of any translucent channel, to three decimals. */
     worst: number;
@@ -77,7 +77,7 @@ function blendError(
     return largest;
 }
 
-function precision(read: ImageData, expected: Uint8Array): Precision {
+function precision(read: ImageData, expected: Uint8Array, tolerance: number): Precision {
     const under = rgb(RAW_CLEAR);
     let beyond = 0;
     let worst = 0;
@@ -94,7 +94,7 @@ function precision(read: ImageData, expected: Uint8Array): Precision {
                 translucentTexels++;
                 const error = blendError(shown, expected, at, alpha, under);
                 worst = Math.max(worst, error);
-                if (error > 1) beyond++;
+                if (error > tolerance) beyond++;
             }
         }
     }
@@ -110,7 +110,8 @@ const whole = (width: number, height: number): TextureRegion => ({
     destinationY: 0,
 });
 
-async function raw() {
+/** `tolerance`: how far a translucent channel may be from its exact blend. */
+async function raw(tolerance: number) {
     return withRenderer(RAW_W, RAW_H, async (renderer, canvas, errors) => {
         const quad = (texture: string): Sprite => ({
             texture,
@@ -129,6 +130,7 @@ async function raw() {
         const wholeResult = precision(
             draw(renderer, canvas, unsnapped(), [quad("raw:whole")], RAW_CLEAR),
             pattern,
+            tolerance,
         );
 
         // A region of it sent into a texture that holds an opaque image already.
@@ -154,6 +156,7 @@ async function raw() {
         const regionResult = precision(
             draw(renderer, canvas, unsnapped(), [quad("raw:region")], RAW_CLEAR),
             mixed,
+            tolerance,
         );
 
         // The bitmap path the editor uses today (`texture()`), as the control.
@@ -161,6 +164,7 @@ async function raw() {
         const bitmapResult = precision(
             draw(renderer, canvas, unsnapped(), [quad("raw:bitmap")], RAW_CLEAR),
             pattern,
+            tolerance,
         );
         return { whole: wholeResult, region: regionResult, bitmap: bitmapResult, errors };
     });

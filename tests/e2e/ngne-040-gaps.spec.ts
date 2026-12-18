@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { BLEND_TOLERANCE } from "./blend-tolerance";
 import { collectErrors } from "./se-006-support";
 
 // The engine gaps of SPEC §6.8 that @ngne/core 0.3.1 and 0.4.0 address, checked on a bare
@@ -57,10 +58,13 @@ test("raw RGBA8 updateTexture shows every translucent value within ±1, whole an
         region: Precision;
         bitmap: Precision;
         errors: string[];
-    }>(page, "raw");
+    }>(page, "raw", BLEND_TOLERANCE);
     for (const key of ["whole", "region", "bitmap"] as const) {
         const r = result[key];
-        note(`raw ${key}`, `${r.beyond} of ${r.translucentTexels} beyond ±1, worst ${r.worst}`);
+        note(
+            `raw ${key}`,
+            `${r.beyond} of ${r.translucentTexels} beyond ±${BLEND_TOLERANCE}, worst ${r.worst}`,
+        );
     }
 
     expect(result.whole.translucentTexels).toBe(256 * 254);

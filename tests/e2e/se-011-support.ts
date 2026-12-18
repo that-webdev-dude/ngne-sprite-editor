@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 // Modules the page imports from the dev server, for the types of what they export.
 import type * as CoreFrames from "../../src/core/frames";
+import { BLEND_TOLERANCE } from "./blend-tolerance";
 import { openEditor, openSession } from "./se-007-support";
 import { installToolkit } from "./se-011-toolkit";
 import type { Capture, Crop, FrameTimes, Rect, Rgb, ToolkitOptions } from "./se-011-toolkit";
@@ -324,8 +325,8 @@ export function checkerAt(checker: Checker, x: number, y: number): Rgb {
  * Compares a crop of the document rectangle with the image the document must produce at an
  * integer `scale`: every texel covers exactly `scale` × `scale` device pixels. An opaque
  * texel has its exact colour, a transparent one the exact checkerboard colour, and a
- * semi-transparent one the blend over the checkerboard within ±1 per channel (SE-011).
- * Returns the device pixels that differ.
+ * semi-transparent one the blend over the checkerboard within `BLEND_TOLERANCE` per channel
+ * (SE-011). Returns the device pixels that differ.
  */
 export function compare(
     crop: Crop,
@@ -347,7 +348,7 @@ export function compare(
                     ((pixels[at + channel] ?? 0) * alpha + (under[channel] ?? 0) * (255 - alpha)) /
                     255,
             );
-            const tolerance = alpha === 255 || alpha === 0 ? 0 : 1;
+            const tolerance = alpha === 255 || alpha === 0 ? 0 : BLEND_TOLERANCE;
             const from = (y * crop.width + x) * 4;
             const actual = crop.data.slice(from, from + 4);
             const same =

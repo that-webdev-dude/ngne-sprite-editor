@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 import type {} from "../../src/app/preview/mountPreview";
 import type * as CoreTags from "../../src/core/tags";
 import type { PreviewDrawn } from "../../src/engine/NgnePreview";
+import { BLEND_TOLERANCE } from "./blend-tolerance";
 import { openViewportEditor } from "./se-011-support";
 import type { ToolkitOptions } from "./se-011-toolkit";
 
@@ -199,7 +200,8 @@ export function recordedPreview(page: Page): Promise<RecordedFrame[]> {
 
 /**
  * The texels of a read that differ from `pixels` over `under`: an opaque texel exactly, a
- * transparent one shows `under` exactly, any other the blend over `under` within ±1.
+ * transparent one shows `under` exactly, any other the blend over `under` within
+ * `BLEND_TOLERANCE`.
  */
 export function previewMismatches(
     read: { width: number; height: number; data: readonly number[] },
@@ -209,7 +211,7 @@ export function previewMismatches(
     const mismatches: string[] = [];
     for (let at = 0; at < read.width * read.height; at++) {
         const alpha = pixels[at * 4 + 3] ?? 0;
-        const tolerance = alpha === 0 || alpha === 255 ? 0 : 1;
+        const tolerance = alpha === 0 || alpha === 255 ? 0 : BLEND_TOLERANCE;
         const actual = read.data.slice(at * 4, at * 4 + 4);
         const expected = [0, 1, 2].map(
             (channel) =>
