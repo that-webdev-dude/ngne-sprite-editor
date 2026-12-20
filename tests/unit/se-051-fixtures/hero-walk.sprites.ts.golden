@@ -339,8 +339,8 @@ function frameOf<FrameId extends string>(atlas: SpriteAtlas<FrameId>, id: FrameI
 }
 
 /**
- * Hands the engine the quad of `frame` with the point `pivot` of its source frame on the
- * anchor (`x`, `y`).
+ * The sprite that draws `frame` with the point `pivot` of its source frame on the anchor
+ * (`x`, `y`).
  *
  *     d      = (offsetX + w/2 - pivot[0]*sourceW, offsetY + h/2 - pivot[1]*sourceH)
  *     centre = anchor + R(rotation) * (flipX*scale*d.x, flipY*scale*d.y)
@@ -358,7 +358,6 @@ function frameOf<FrameId extends string>(atlas: SpriteAtlas<FrameId>, id: FrameI
  * centres would then round the frames of one sheet apart.
  */
 function place(
-    sink: SpriteSink,
     atlas: { readonly width: number; readonly height: number },
     texture: string,
     frame: AtlasFrame,
@@ -366,7 +365,7 @@ function place(
     x: number,
     y: number,
     options: DrawOptions,
-): void {
+): SheetSprite {
     const rotation = options.rotation ?? 0;
     const scale = options.scale ?? 1;
     const flipX = options.flipX ? -1 : 1;
@@ -405,7 +404,7 @@ function place(
     if (options.layer !== undefined) sprite.layer = options.layer;
     if (options.depth !== undefined) sprite.depth = options.depth;
     if (options.screen !== undefined) sprite.screen = options.screen;
-    sink.sprite(sprite);
+    return sprite;
 }
 
 /**
@@ -422,7 +421,7 @@ function spriteAt<FrameId extends string>(
     options: DrawOptions = {},
 ): void {
     const frame = frameOf(atlas, id);
-    place(sink, atlas, texture, frame, frame.pivot, x, y, options);
+    sink.sprite(place(atlas, texture, frame, frame.pivot, x, y, options));
 }
 
 /**
@@ -438,7 +437,7 @@ function spriteAtTopLeft<FrameId extends string>(
     y: number,
     options: DrawOptions = {},
 ): void {
-    place(sink, atlas, texture, frameOf(atlas, id), TOP_LEFT, x, y, options);
+    sink.sprite(place(atlas, texture, frameOf(atlas, id), TOP_LEFT, x, y, options));
 }
 
 function animationOf<FrameId extends string, AnimationId extends string>(

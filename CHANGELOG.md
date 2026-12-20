@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- In the exported `<name>.sprites.ts`, no function of the runtime takes more than 7 parameters,
+  so linters with that limit no longer report the module. What it exports and what it draws are
+  unchanged.
+
 ## 1.3.0 – 2026-12-13
 
 ### Viewport: smooth reference images

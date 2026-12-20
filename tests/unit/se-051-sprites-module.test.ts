@@ -166,6 +166,15 @@ describe("the sprite runtime in a generated module", () => {
     it("is ASCII, comments included", () => {
         expect(between).toMatch(/^[\n\x20-\x7e]*$/);
     });
+
+    it("has no function of more than 7 parameters, the limit linters set in users' projects", () => {
+        const file = ts.createSourceFile("runtime.ts", between, ts.ScriptTarget.ES2022, true);
+        const functions = file.statements.filter(ts.isFunctionDeclaration);
+        const long = functions.filter(({ parameters }) => parameters.length > 7);
+
+        expect(functions.length).toBeGreaterThan(5);
+        expect(long.map(({ name }) => name?.text)).toEqual([]);
+    });
 });
 
 describe("the identifiers of a generated module", () => {
