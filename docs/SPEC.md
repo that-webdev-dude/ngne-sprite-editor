@@ -2026,12 +2026,17 @@ engine; the generator adds the `@ngne/core` import lines to the emitted file. Th
 settings plus `strict`, `verbatimModuleSyntax`, `exactOptionalPropertyTypes`, `noUnusedLocals`
 and `noUnusedParameters`.
 
-The generated module supports `@ngne/core` 0.3.0 and 0.4.0. It uses only `imageAsset`,
-`ImageAsset` and `Frame`, whose signatures 0.4.0 only extends, and the SE-051 compile tests and
-the SE-053 consumer conformance pass on each (0.3.0 up to the 1.1.0 release, 0.4.0 since the
-migration). Its even rectangles (§9.2) put unrotated, quarter-turned and whole-number-scaled
-sprites on the same pixels under both versions' snapping; with snapping on, other rotations and
-fractional scales can land up to one pixel apart (§6.2 #7). Other versions are untested.
+The generated module supports `@ngne/core` 0.4.0 and 0.5.0. It uses only `imageAsset`,
+`ImageAsset` and `Frame`. On 0.4.0, the editor's own pin, the SE-051 compile tests and the SE-053
+consumer conformance run with the unit and E2E suites. On 0.5.0 (issue #35), `npm run compat`
+(CI job `runtime-compat`) installs the engine in `tests/runtime-compat/0.5.0/` from its own
+lockfile and compiles the consumer fixture and the module of every SE-053 fixture against it,
+and the consumer specs draw on it with `NGNE_CORE_COMPAT=0.5.0`, which makes the development
+server serve that engine (README, Verification): the same expected pixels pass on both. 0.3.0 is
+no longer stated: no check has covered it since the 1.1.0 release. Its even rectangles (§9.2)
+put unrotated, quarter-turned and whole-number-scaled sprites on the same pixels under both
+versions' snapping; with snapping on, other rotations and fractional scales can land up to one
+pixel apart (§6.2 #7). Other versions are untested.
 
 `<name>.preview.config.mjs` default-exports the `ngne-preview` adapter object:
 

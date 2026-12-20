@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The exported `<name>.sprites.ts` is now checked against `@ngne/core` 0.5.0 as well as 0.4.0:
+  it compiles, and a game draws the same pixels with it, on both. The guide states 0.4.0 and
+  0.5.0 as supported; 0.3.0 is no longer stated as supported.
 - In the exported `<name>.sprites.ts`, no function of the runtime takes more than 7 parameters,
   so linters with that limit no longer report the module. What it exports and what it draws are
   unchanged.

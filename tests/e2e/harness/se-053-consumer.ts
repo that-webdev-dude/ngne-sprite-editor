@@ -195,17 +195,17 @@ async function run(): Promise<void> {
         tickMs: TICK_MS,
         ticks: () => stage.ticks,
         adapter: await adapterName(),
+        engine: import.meta.env.NGNE_CORE_SERVED,
         pixelSnap: stage.pixelSnap,
         lifecycle: () => game.app.game.lifecycle,
     };
 }
 
 const status = document.querySelector("#status");
-run().then(
-    () => {
-        if (status) status.textContent = "ready";
-    },
-    (error: unknown) => {
-        if (status) status.textContent = `failed: ${describeError(error)}`;
-    },
-);
+let outcome = "ready";
+try {
+    await run();
+} catch (error: unknown) {
+    outcome = `failed: ${describeError(error)}`;
+}
+if (status) status.textContent = outcome;

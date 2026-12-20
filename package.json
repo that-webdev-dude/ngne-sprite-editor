@@ -18,6 +18,7 @@
         "format:check": "prettier --check .github public scripts spikes src tests .prettierrc.json CHANGELOG.md README.md eslint.config.js index.html package.json playwright.config.ts tsconfig.json tsconfig.node.json vite.config.ts vitest.config.ts vitest.perf.config.ts",
         "test": "vitest run",
         "test:e2e": "playwright test",
+        "compat": "node scripts/runtime-compat.ts",
         "check": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build"
     },
     "dependencies": {

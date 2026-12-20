@@ -19,6 +19,19 @@ jobs:
             - run: npm ci
             - run: npm run check
 
+    # Issue #35: the generated module and the consumer fixture compiled against each engine the
+    # export supports beside the editor's own (tests/runtime-compat/, SPEC §9.5).
+    runtime-compat:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+                  cache: npm
+            - run: npm ci --ignore-scripts
+            - run: npm run compat
+
     # The E2E suite on one worker per job (see playwright.config.ts), split across jobs:
     # four shards of the "parallel" project, and the @alone tests in a job of their own.
     # --no-deps keeps the "alone" teardown out of the shards, which would otherwise run it

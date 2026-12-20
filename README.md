@@ -70,6 +70,16 @@ done
 CI=1 E2E_HEADLESS=0 xvfb-run -a -s "-screen 0 4096x2304x24" npx playwright test --project=alone --no-deps
 ```
 
+`npm run compat` checks the exported module against the engines it supports beside the
+editor's own pin: it installs each folder of `tests/runtime-compat/` (now `@ngne/core` 0.5.0)
+from its own lockfile and compiles the consumer fixture and the generated modules against it.
+CI runs it as the `runtime-compat` job. After it, `NGNE_CORE_COMPAT` makes the development
+server serve that engine, so the consumer specs draw on it:
+
+```sh
+NGNE_CORE_COMPAT=0.5.0 npx playwright test tests/e2e/se-053-consumer.spec.ts tests/e2e/se-053-animation.spec.ts tests/e2e/se-052-one-tag.spec.ts tests/e2e/multi-sprite-atlas.spec.ts --project=parallel --no-deps
+```
+
 The separate `golden-path` job repeats the regression flow ten times. Frame and time budgets
 are **reported, not asserted, under CI**; image content and other correctness checks remain
 assertions. Budgets are enforced on reference hardware without `CI` ([SPEC §11](docs/SPEC.md#11-quality)).

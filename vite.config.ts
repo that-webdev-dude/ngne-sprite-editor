@@ -88,6 +88,55 @@ const licences = generateLicences({
     excludedCode: EXCLUDED_CODE,
 });
 
+/**
+ * Issue #35: the engine the development server serves. `NGNE_CORE_COMPAT=<version>` serves
+ * `@ngne/core` from tests/runtime-compat/<version>/, installed by `npm run compat`, instead of
+ * the editor's own pin, so that the consumer specs (tests/e2e/se-053-consumer.spec.ts) draw on
+ * that engine. It is for those specs only: the editor is built and tested on its pin. Its own
+ * dependency cache keeps the pre-bundles of the two engines apart.
+ */
+function servedEngine(): { version: string; entry?: string; cacheDir?: string } {
+    const compat = process.env.NGNE_CORE_COMPAT;
+    if (!compat) {
+        const manifest = new URL("node_modules/@ngne/core/package.json", import.meta.url);
+        return {
+            version: (JSON.parse(readFileSync(manifest, "utf8")) as { version: string }).version,
+        };
+    }
+    if (!/^\d+\.\d+\.\d+$/.test(compat)) {
+        throw new Error(`vite.config: NGNE_CORE_COMPAT=${compat} is not a version`);
+    }
+    const root = new URL(
+        `tests/runtime-compat/${compat}/node_modules/@ngne/core/`,
+        import.meta.url,
+    );
+    let manifest: { version: string; exports: { ".": { import: string } } };
+    try {
+        manifest = JSON.parse(
+            readFileSync(new URL("package.json", root), "utf8"),
+        ) as typeof manifest;
+    } catch (error) {
+        throw new Error(
+            `vite.config: no @ngne/core in tests/runtime-compat/${compat}; run npm run compat`,
+            { cause: error },
+        );
+    }
+    return {
+        version: manifest.version,
+        entry: fileURLToPath(new URL(manifest.exports["."].import, root)),
+        cacheDir: `node_modules/.vite-ngne-core-${compat}`,
+    };
+}
+
+const engine = servedEngine();
+
+/** The alias of the engine `NGNE_CORE_COMPAT` names; none without it. A build refuses it. */
+function engineAlias(command: string): { find: RegExp; replacement: string }[] {
+    if (!engine.entry) return [];
+    if (command === "build") throw new Error("vite.config: NGNE_CORE_COMPAT is for the dev server");
+    return [{ find: /^@ngne\/core$/, replacement: engine.entry }];
+}
+
 export default defineConfig(({ command }) => ({
     plugins: [
         react(),
@@ -163,14 +212,21 @@ export default defineConfig(({ command }) => ({
         // The app's name, version and licence and the engine's version, from package.json
         // (the About dialog, src/app/about/appInfo.ts).
         ...appInfoDefines(fileURLToPath(new URL("package.json", import.meta.url))),
+        // The version of the engine the server serves (`servedEngine`), which the consumer
+        // page reports (tests/e2e/harness/se-053-consumer.ts).
+        "import.meta.env.NGNE_CORE_SERVED": JSON.stringify(engine.version),
     },
     resolve: {
         // gifenc's `main` and `browser` fields name its CommonJS build, which the bundler
         // keeps whole, its colour quantizer included; its ES module build lets the bundler
         // keep only the encoder that core/gif uses. The build fails if the quantizer comes back
         // (`rejectExcluded`).
-        alias: [{ find: /^gifenc$/, replacement: "gifenc/dist/gifenc.esm.js" }],
+        alias: [
+            { find: /^gifenc$/, replacement: "gifenc/dist/gifenc.esm.js" },
+            ...engineAlias(command),
+        ],
     },
+    ...(engine.cacheDir ? { cacheDir: engine.cacheDir } : {}),
     // The web workers' builds note their modules for the licences file.
     worker: { plugins: () => [licences.workerPlugin as unknown as Plugin] },
     // No module-preload polyfill: every browser with WebGPU preloads modules itself. The

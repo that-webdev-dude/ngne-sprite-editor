@@ -21,6 +21,11 @@ declare global {
         readonly ENGINE_PACKAGE: string;
         /** The version of the engine package.json depends on. */
         readonly ENGINE_VERSION: string;
+        /**
+         * The version of the engine the development server serves: the installed pin, or the
+         * engine `NGNE_CORE_COMPAT` names (vite.config.ts, issue #35).
+         */
+        readonly NGNE_CORE_SERVED: string;
     }
 
     interface ImportMeta {

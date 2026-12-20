@@ -1,0 +1,8 @@
+{
+    "name": "ngne-sprite-editor-runtime-compat-0.5.0",
+    "private": true,
+    "type": "module",
+    "dependencies": {
+        "@ngne/core": "0.5.0"
+    }
+}

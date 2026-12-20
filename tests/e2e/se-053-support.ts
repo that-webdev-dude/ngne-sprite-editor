@@ -26,6 +26,13 @@ import type {
     DrawCommand,
 } from "./se-053-expected";
 
+/** The editor's own `@ngne/core`, as package.json pins it. */
+const ENGINE_PIN = (
+    JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as {
+        dependencies: Record<string, string>;
+    }
+).dependencies["@ngne/core"];
+
 // Shared helpers of the SE-053 specs: the bundle of a fixture from the export page, written
 // to a folder and read back from it, and the consumer page.
 
@@ -57,7 +64,10 @@ export async function readAtlas(
 ): Promise<{ meta: AtlasMeta; image: PixelBuffer }> {
     const json: unknown = JSON.parse(readFileSync(join(directory, `${name}.atlas.json`), "utf8"));
     const named = (json as { image?: unknown }).image;
-    if (named !== `${name}.png`) throw new Error(`The atlas names the image ${String(named)}.`);
+    if (named !== `${name}.png`) {
+        const shown = typeof named === "string" ? named : JSON.stringify(named);
+        throw new Error(`The atlas names the image ${shown}.`);
+    }
     const image = await decodePng(readFileSync(join(directory, `${name}.png`)));
     return { meta: validateAtlas(json, image), image };
 }
@@ -99,8 +109,17 @@ export async function openConsumer(
     });
     await page.goto(`/tests/e2e/harness/se-053-consumer.html?${query.toString()}`);
     await expect(page.locator("#status")).toHaveText("ready");
-    const adapter = await page.evaluate(() => window.__se053!.adapter);
-    testInfo.annotations.push({ type: "adapter", description: adapter });
+    const { adapter, engine } = await page.evaluate(() => ({
+        adapter: window.__se053!.adapter,
+        engine: window.__se053!.engine,
+    }));
+    testInfo.annotations.push(
+        { type: "adapter", description: adapter },
+        { type: "engine", description: `@ngne/core ${engine}` },
+    );
+    // The game runs on the engine the run asks for: the one `NGNE_CORE_COMPAT` names (issue
+    // #35), or the editor's own pin.
+    expect(engine).toBe(process.env.NGNE_CORE_COMPAT ?? ENGINE_PIN);
 }
 
 /**

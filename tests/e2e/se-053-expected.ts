@@ -245,6 +245,20 @@ export interface CanvasImage {
     data: ArrayLike<number>;
 }
 
+/** One channel of a pixel of alpha `alpha` over the background, rounded to 8 bits. */
+function blendedChannel(value: number, alpha: number, background: number): number {
+    if (alpha === 255) return value;
+    if (alpha === 0) return background;
+    return Math.round((value * alpha + background * (255 - alpha)) / 255);
+}
+
+/** How `compareCanvas` names a pixel by its expected alpha. */
+function alphaKind(alpha: number): string {
+    if (alpha === 255) return "opaque";
+    if (alpha === 0) return "clear";
+    return `alpha ${alpha}`;
+}
+
 /**
  * Compares a canvas with what it must show (ticket SE-053, tolerance): `expected` in
  * straight alpha, drawn over the opaque clear colour `clear` (0xRRGGBB).
@@ -281,15 +295,7 @@ export function compareCanvas(
     for (let at = 0; at < expected.data.length; at += 4) {
         const alpha = expected.data[at + 3];
         const wanted = [0, 1, 2].map((channel) =>
-            alpha === 255
-                ? expected.data[at + channel]
-                : alpha === 0
-                  ? background[channel]
-                  : Math.round(
-                        (expected.data[at + channel] * alpha +
-                            background[channel] * (255 - alpha)) /
-                            255,
-                    ),
+            blendedChannel(expected.data[at + channel], alpha, background[channel]),
         );
         const found = [actual.data[at], actual.data[at + 1], actual.data[at + 2]];
         const tolerance = alpha === 255 || alpha === 0 ? 0 : 1;
@@ -301,7 +307,7 @@ export function compareCanvas(
         if (faults.length < limit) {
             const index = at / 4;
             const x = index % expected.width;
-            const kind = alpha === 255 ? "opaque" : alpha === 0 ? "clear" : `alpha ${alpha}`;
+            const kind = alphaKind(alpha);
             faults.push(
                 `pixel (${x}, ${(index - x) / expected.width}) is ${found.join()} with alpha ` +
                     `${actual.data[at + 3]}, expected ${wanted.join()} (${kind}, ±${tolerance})`,
@@ -478,7 +484,7 @@ export function expectedAnimationState(
         start += entry.ms;
     }
     // Past the last entry: only a "once" animation gets here, and it stays on that entry.
-    return { frame: entries[entries.length - 1].frame, done };
+    return { frame: entries.at(-1)!.frame, done };
 }
 
 /**
@@ -491,7 +497,11 @@ export function expectedAnimationState(
 export function boundaryAges(animation: AnimationData): number[] {
     const { durationMs, entries } = animation;
     const boundaries = [0];
-    for (const entry of entries) boundaries.push(boundaries[boundaries.length - 1] + entry.ms);
+    let end = 0;
+    for (const entry of entries) {
+        end += entry.ms;
+        boundaries.push(end);
+    }
     const ages = new Set<number>([-1000, -1, -0.001]);
     for (const laps of [0, 1, 2, 7]) {
         for (const boundary of boundaries) {
@@ -559,6 +569,8 @@ export interface ConsumerHarness {
     ticks(): number;
     /** The WebGPU adapter the page got: vendor and architecture. */
     adapter: string;
+    /** The version of `@ngne/core` the page runs on (vite.config.ts, `NGNE_CORE_COMPAT`). */
+    engine: string;
     /** `camera.pixelSnap` of the scene as the game found it: NGNE's default. */
     pixelSnap: boolean | null;
     /** Lifecycle of the game: "Running" while it is well. */
