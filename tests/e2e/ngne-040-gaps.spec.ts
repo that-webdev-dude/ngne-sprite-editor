@@ -5,7 +5,7 @@ import { collectErrors } from "./se-006-support";
 
 // The engine gaps of SPEC §6.8 that @ngne/core 0.3.1 and 0.4.0 address, checked on a bare
 // renderer of the pinned version (harness `ngne-040-gaps.ts`). These tests back the
-// "Status with 0.4.0" column of SPEC §6.8 and docs/engine-gaps.md; the editor's own
+// "Status with 0.5.0" column of SPEC §6.8 and docs/engine-gaps.md; the editor's own
 // workarounds are unchanged by them and stay until each one's removal is decided.
 
 interface View {
@@ -144,7 +144,7 @@ test("repeat addressing tiles one checker period exactly, linear filtering inter
     expect(errors).toEqual([]);
 });
 
-test("pixel snapping maps an odd-sized quad 1:1 at fractional centres, flipped or not", async ({
+test("pixel snapping maps an odd-sized quad 1:1 from its rounded centre, flipped or not", async ({
     page,
 }) => {
     const errors = collectErrors(page);
@@ -157,6 +157,17 @@ test("pixel snapping maps an odd-sized quad 1:1 at fractional centres, flipped o
         { x: 24.5, y: 16.5, flipX: true },
         { x: 8.2, y: 24.9, flipY: true },
         { x: 36.6, y: 22.4, flipX: true, flipY: true },
+    ];
+    // 0.5.0 (ngne#64, SPEC §6.2 #7): the corner of the 5 × 3 quad is round(x) − 3, round(y) − 2.
+    // 0.4.0 rounded the corner itself, one pixel further where the centre rounds down.
+    const corners = [
+        [7, 6],
+        [18, 11],
+        [28, 8],
+        [13, 18],
+        [22, 15],
+        [5, 23],
+        [34, 20],
     ];
     const result = await probe<{
         cases: {
@@ -172,6 +183,7 @@ test("pixel snapping maps an odd-sized quad 1:1 at fractional centres, flipped o
         note(`snap ${c.x},${c.y}`, `corner ${JSON.stringify(c.corner)}, ${c.drawn} pixels drawn`);
 
     expect(result.cases.map((c) => c.oneToOne)).toEqual(cases.map(() => true));
+    expect(result.cases.map((c) => c.corner)).toEqual(corners);
     expect(result.errors).toEqual([]);
     expect(errors).toEqual([]);
 });

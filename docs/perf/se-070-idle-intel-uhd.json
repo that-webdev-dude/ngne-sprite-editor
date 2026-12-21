@@ -11,17 +11,17 @@
             "seconds": 10,
             "viewportFrames": 0,
             "viewportUploads": 0,
-            "previewFrames": 116,
-            "pageAnimationFrames": 1422,
+            "previewFrames": 112,
+            "pageAnimationFrames": 1440,
             "viewportFramesPerSecond": 0,
-            "previewFramesPerSecond": 11.6
+            "previewFramesPerSecond": 11.2
         },
         "pointerOnCanvas": {
             "seconds": 10,
             "viewportFrames": 0,
             "viewportUploads": 0,
             "previewFrames": 114,
-            "pageAnimationFrames": 1440,
+            "pageAnimationFrames": 1441,
             "viewportFramesPerSecond": 0,
             "previewFramesPerSecond": 11.4
         },
@@ -32,15 +32,15 @@
         "devicePixelRatio": 1,
         "window": "1920×1080 CSS px",
         "adapter": "intel / gen-12lp ()",
-        "chrome": "157.0.8103.80, new headless, --force-color-profile=srgb --force-low-power-gpu --force-device-scale-factor=1"
+        "chrome": "158.0.8127.109, new headless, --force-color-profile=srgb --force-low-power-gpu --force-device-scale-factor=1"
     },
     "pass": true,
     "environment": {
         "node": "v24.15.0",
-        "platform": "win32 10.0.26200",
+        "platform": "win32 10.0.26300",
         "cpu": "12th Gen Intel(R) Core(TM) i7-12650H",
         "cores": 16,
         "memoryGb": 16
     },
-    "date": "2026-11-21T08:39:00.654Z"
+    "date": "2026-12-21T17:58:16.885Z"
 }

@@ -13,13 +13,13 @@ import type * as Check from "../tests/runtime-compat/consumer-types.ts";
 //
 //     npm run compat
 //
-// The editor's own engine, 0.4.0, is checked by the unit tests (se-053-consumer-types). Vite
+// The editor's own engine, 0.5.0, is checked by the unit tests (se-053-consumer-types). Vite
 // loads the check, as the module writer reads the sprite runtime through a `?raw` import. The
 // draw check on a folder's engine is the consumer spec with `NGNE_CORE_COMPAT` set
 // (vite.config.ts; README, Verification).
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-const CHECKED = ["0.5.0"];
+const CHECKED = ["0.4.0"];
 
 /** npm's own script, which `npm run` names: run by Node, it needs no shell on Windows. */
 const NPM = process.env.npm_execpath;

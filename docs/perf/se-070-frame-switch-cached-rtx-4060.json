@@ -13,24 +13,24 @@
         },
         "latency": {
             "count": 70,
-            "medianMs": 5.2,
-            "p95Ms": 9.9,
-            "maxMs": 12.4
+            "medianMs": 4.8,
+            "p95Ms": 7.9,
+            "maxMs": 16.7
         },
         "submitted": "onDrawn: frames submitted to NGNE, not known to be presented on screen",
         "document": "256×256, 8 layers, 8 frames, at 2×, preview expanded",
         "devicePixelRatio": 1,
         "window": "1920×1080 CSS px",
         "adapter": "nvidia / lovelace ()",
-        "chrome": "158.0.8127.38, new headless, --force-color-profile=srgb --force-high-performance-gpu --force-device-scale-factor=1"
+        "chrome": "158.0.8127.109, new headless, --force-color-profile=srgb --force-high-performance-gpu --force-device-scale-factor=1"
     },
     "pass": true,
     "environment": {
         "node": "v24.15.0",
-        "platform": "win32 10.0.26200",
+        "platform": "win32 10.0.26300",
         "cpu": "12th Gen Intel(R) Core(TM) i7-12650H",
         "cores": 16,
         "memoryGb": 16
     },
-    "date": "2026-11-26T21:16:28.837Z"
+    "date": "2026-12-21T17:59:22.963Z"
 }

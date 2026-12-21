@@ -4,26 +4,26 @@
     "measurement": "compositeFrame with a 16×16 rect into an existing buffer, 256×256 document, 8 visible layers with every pixel half transparent (worst case), Node",
     "statistic": "95th percentile of 5000 calls after 2000 warm-up calls",
     "budgetMs": 2,
-    "resultMs": 0.018699999999967076,
+    "resultMs": 0.020200000000045293,
     "details": {
         "samples": 5000,
         "warmUpCalls": 2000,
-        "minMs": 0.016099999999994452,
-        "medianMs": 0.01680000000004611,
-        "meanMs": 0.017582579999999938,
-        "p95Ms": 0.018699999999967076,
-        "p99Ms": 0.02420000000000755,
-        "maxMs": 0.7667999999999893,
-        "fullFrameMedianMs": 3.678299999999979,
+        "minMs": 0.016799999999989268,
+        "medianMs": 0.018699999999967076,
+        "meanMs": 0.019028139999999805,
+        "p95Ms": 0.020200000000045293,
+        "p99Ms": 0.02390000000002601,
+        "maxMs": 0.25250000000005457,
+        "fullFrameMedianMs": 3.9371000000001004,
         "fullFrameSamples": 50
     },
     "pass": true,
     "environment": {
         "node": "v24.15.0",
-        "platform": "win32 10.0.26200",
+        "platform": "win32 10.0.26300",
         "cpu": "12th Gen Intel(R) Core(TM) i7-12650H",
         "cores": 16,
         "memoryGb": 16
     },
-    "date": "2026-11-21T08:34:39.538Z"
+    "date": "2026-12-21T17:56:12.145Z"
 }

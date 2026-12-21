@@ -12,15 +12,15 @@
         "drawn": "onDrawn: frames submitted to NGNE, not known to be presented on screen",
         "firstFrameAfterEntry": {
             "count": 126,
-            "medianMs": 6.7,
-            "p95Ms": 10.4,
-            "maxMs": 13
+            "medianMs": 6.8,
+            "p95Ms": 9.6,
+            "maxMs": 10.6
         },
         "gapsBetweenPictureChanges": {
             "count": 127,
-            "medianMs": 98.5,
-            "p95Ms": 105.7,
-            "maxMs": 107.7
+            "medianMs": 99.1,
+            "p95Ms": 104.6,
+            "maxMs": 108.5
         },
         "framesSubmittedPerSecond": 10,
         "windowSeconds": 12.81,
@@ -28,15 +28,15 @@
         "devicePixelRatio": 1,
         "window": "1920×1080 CSS px",
         "adapter": "intel / gen-12lp ()",
-        "chrome": "157.0.8103.80, new headless, --force-color-profile=srgb --force-low-power-gpu --force-device-scale-factor=1"
+        "chrome": "158.0.8127.109, new headless, --force-color-profile=srgb --force-low-power-gpu --force-device-scale-factor=1"
     },
     "pass": true,
     "environment": {
         "node": "v24.15.0",
-        "platform": "win32 10.0.26200",
+        "platform": "win32 10.0.26300",
         "cpu": "12th Gen Intel(R) Core(TM) i7-12650H",
         "cores": 16,
         "memoryGb": 16
     },
-    "date": "2026-11-21T08:37:52.691Z"
+    "date": "2026-12-21T17:57:47.666Z"
 }

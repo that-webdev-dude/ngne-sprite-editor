@@ -4,43 +4,43 @@
     "measurement": "Pointer event to the frame containing that sample, for pencil strokes of real mouse input on a 256×256 document with 8 layers and the pixel grid shown, at 8× (SPEC §6.6), on Intel UHD, the earlier of NGNE's submit and the overlay draw of the stroke echo.",
     "statistic": "the largest of four p95s: every sample of one continuous stroke of 6 s; of 40 short strokes, the first sample (the press), the second sample, and every sample after the press",
     "budgetMs": 33,
-    "resultMs": 14.3,
+    "resultMs": 10.2,
     "details": {
         "continuousStroke": {
             "count": 749,
-            "medianMs": 6.2,
+            "medianMs": 6.3,
             "p95Ms": 7.3,
-            "maxMs": 8.9,
-            "longestPointerToSubmittedMs": 8.9,
-            "longestGapBetweenFramesShowingMoreMs": 21.3,
-            "durationMs": 6007,
+            "maxMs": 9.4,
+            "longestPointerToSubmittedMs": 9.4,
+            "longestGapBetweenFramesShowingMoreMs": 23.5,
+            "durationMs": 6005,
             "texels": 750,
             "samples": 751,
-            "framesSubmitted": 746
+            "framesSubmitted": 742
         },
         "firstSample": {
             "count": 40,
-            "medianMs": 8.6,
-            "p95Ms": 10.4,
-            "maxMs": 12.2
+            "medianMs": 7.7,
+            "p95Ms": 10.2,
+            "maxMs": 15.9
         },
         "secondSample": {
             "count": 40,
-            "medianMs": 7.1,
-            "p95Ms": 14.3,
-            "maxMs": 14.5
+            "medianMs": 5.5,
+            "p95Ms": 8.9,
+            "maxMs": 9.3
         },
         "shortStrokeSamplesAfterThePress": {
             "count": 240,
-            "medianMs": 6.1,
-            "p95Ms": 10.6,
-            "maxMs": 14.5
+            "medianMs": 6.2,
+            "p95Ms": 7.8,
+            "maxMs": 14.2
         },
         "allSamples": {
             "count": 1029,
-            "medianMs": 6.2,
-            "p95Ms": 7.8,
-            "maxMs": 14.5
+            "medianMs": 6.3,
+            "p95Ms": 7.5,
+            "maxMs": 15.9
         },
         "echo": "on",
         "ngnePath": {
@@ -48,51 +48,51 @@
                 "count": 749,
                 "medianMs": 6.3,
                 "p95Ms": 13.6,
-                "maxMs": 14.2
+                "maxMs": 15.9
             },
             "firstSample": {
                 "count": 40,
-                "medianMs": 16.2,
-                "p95Ms": 23.8,
-                "maxMs": 24.9
+                "medianMs": 14.4,
+                "p95Ms": 17,
+                "maxMs": 21.2
             },
             "secondSample": {
                 "count": 40,
-                "medianMs": 7.2,
+                "medianMs": 6.3,
                 "p95Ms": 14.5,
-                "maxMs": 14.7
+                "maxMs": 15.6
             },
             "shortStrokeSamplesAfterThePress": {
                 "count": 240,
                 "medianMs": 6.3,
                 "p95Ms": 14,
-                "maxMs": 22.9
+                "maxMs": 28.5
             }
         },
         "echoPath": {
             "continuousStroke": {
-                "count": 747,
-                "medianMs": 6.5,
-                "p95Ms": 7.7,
-                "maxMs": 9.2
+                "count": 743,
+                "medianMs": 6.6,
+                "p95Ms": 7.5,
+                "maxMs": 9.6
             },
             "firstSample": {
                 "count": 40,
-                "medianMs": 8.6,
-                "p95Ms": 10.4,
-                "maxMs": 12.2
+                "medianMs": 7.7,
+                "p95Ms": 10.2,
+                "maxMs": 15.9
             },
             "secondSample": {
-                "count": 36,
-                "medianMs": 7.4,
-                "p95Ms": 14.7,
-                "maxMs": 14.7
+                "count": 39,
+                "medianMs": 5.8,
+                "p95Ms": 9.3,
+                "maxMs": 9.3
             },
             "shortStrokeSamplesAfterThePress": {
-                "count": 232,
-                "medianMs": 6.4,
-                "p95Ms": 8.3,
-                "maxMs": 14.7
+                "count": 239,
+                "medianMs": 6.5,
+                "p95Ms": 8,
+                "maxMs": 14.2
             }
         },
         "input": "mouse at 125 Hz, one texel (8 device px) per report, 1000 CSS px/s",
@@ -101,9 +101,9 @@
         "devicePixelRatio": 1,
         "window": "1920×1080 CSS px",
         "viewportDevicePx": "1612×784",
-        "overlayRedraws": 1103,
+        "overlayRedraws": 1106,
         "adapter": "intel / gen-12lp ()",
-        "chrome": "158.0.8127.108, new headless, --force-color-profile=srgb --force-low-power-gpu --force-device-scale-factor=1"
+        "chrome": "158.0.8127.109, new headless, --force-color-profile=srgb --force-low-power-gpu --force-device-scale-factor=1"
     },
     "pass": true,
     "environment": {
@@ -113,5 +113,5 @@
         "cores": 16,
         "memoryGb": 16
     },
-    "date": "2026-12-09T21:38:31.347Z"
+    "date": "2026-12-21T17:56:32.901Z"
 }

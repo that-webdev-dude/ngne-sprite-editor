@@ -4,25 +4,25 @@
     "measurement": "Frame switch to a frame not in the viewport's slot cache (ArrowRight on the viewport) on the reference document (256×256, 8 layers, 64 frames), Chrome on RTX 4060: the key's timeStamp to the submit of the frame showing the new frame.",
     "statistic": "larger of two p95s: the first sweep (63 switches, composites built) and the later sweeps (126, composites cached)",
     "budgetMs": 50,
-    "resultMs": 22.299999998882413,
+    "resultMs": 22.5,
     "details": {
         "firstSweep": {
             "count": 63,
-            "medianMs": 6.3,
-            "p95Ms": 22.3,
+            "medianMs": 6,
+            "p95Ms": 22.5,
             "maxMs": 44.2
         },
         "laterSweeps": {
             "count": 126,
-            "medianMs": 5.5,
-            "p95Ms": 12,
-            "maxMs": 23.8
+            "medianMs": 6.1,
+            "p95Ms": 11.7,
+            "maxMs": 16.3
         },
         "animationFramesToSubmit": {
-            "1": 131,
-            "2": 51,
-            "3": 3,
-            "4": 2,
+            "1": 138,
+            "2": 43,
+            "3": 5,
+            "4": 1,
             "5": 1,
             "6": 1
         },
@@ -34,7 +34,7 @@
         "devicePixelRatio": 1,
         "window": "1920×1080 CSS px",
         "adapter": "nvidia / lovelace ()",
-        "chrome": "158.0.8127.108, new headless, --force-color-profile=srgb --force-high-performance-gpu --force-device-scale-factor=1"
+        "chrome": "158.0.8127.109, new headless, --force-color-profile=srgb --force-high-performance-gpu --force-device-scale-factor=1"
     },
     "pass": true,
     "environment": {
@@ -44,5 +44,5 @@
         "cores": 16,
         "memoryGb": 16
     },
-    "date": "2026-12-09T21:37:59.932Z"
+    "date": "2026-12-21T17:59:36.367Z"
 }

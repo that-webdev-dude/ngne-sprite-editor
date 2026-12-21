@@ -24,7 +24,7 @@ describe("package.json", () => {
             "react-dom",
             "zustand",
         ]);
-        expect(manifest.dependencies["@ngne/core"]).toBe("0.4.0");
+        expect(manifest.dependencies["@ngne/core"]).toBe("0.5.0");
         expect(manifest.dependencies["@ngne/editor-ui"]).toBe("0.1.0");
     });
 

@@ -14,7 +14,7 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const COMPAT = join(ROOT, "tests/runtime-compat");
 const ENGINE = "@ngne/core";
 /** The engines checked beside the editor's own: SPEC §9.5. */
-const CHECKED = ["0.5.0"];
+const CHECKED = ["0.4.0"];
 
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 const json = (path: string) => JSON.parse(read(path)) as Record<string, unknown>;
@@ -56,7 +56,7 @@ describe("runtime compat folders", () => {
             );
         }
         // The editor itself stays on its own pin.
-        expect((json("package.json").dependencies as Record<string, string>)[ENGINE]).toBe("0.4.0");
+        expect((json("package.json").dependencies as Record<string, string>)[ENGINE]).toBe("0.5.0");
     });
 
     it("run in CI, in a job of their own", () => {
@@ -104,7 +104,7 @@ describe("the compat check", () => {
     it("names the engine a folder resolves, so a folder without its own is caught", () => {
         // The consumer fixture has no engine of its own: it resolves the editor's.
         const engine = engineOf(join(ROOT, "tests/fixtures/ngne-consumer"));
-        expect(engine.version).toBe("0.4.0");
+        expect(engine.version).toBe("0.5.0");
         expect(engine.directory.replaceAll("\\", "/")).toBe(
             `${ROOT.replaceAll("\\", "/")}node_modules/${ENGINE}`,
         );

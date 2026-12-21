@@ -4,32 +4,32 @@
     "measurement": "Cold load of the production build served locally to interactive (the New sprite dialog on screen after the empty state's first action), Chrome on RTX 4060, each load in a new browser with an empty profile, after one unmeasured warm-up browser woke the GPU.",
     "statistic": "largest of 10 cold loads, from navigation start",
     "budgetMs": 2000,
-    "resultMs": 1434.0999999999767,
+    "resultMs": 983.6000000238419,
     "details": {
         "interactiveMs": [
-            839.3,
-            853.9,
-            863.9,
-            852.6,
-            506,
-            1434.1,
-            886.4,
-            892.5,
-            927.1,
-            856.6
+            953,
+            901.8,
+            880.2,
+            892.7,
+            983.6,
+            901.2,
+            968.1,
+            980.3,
+            894,
+            908
         ],
-        "medianInteractiveMs": 856.6,
+        "medianInteractiveMs": 901.8,
         "shellMs": [
-            820.7,
-            835.7,
-            845.3,
-            832.7,
-            489.1,
-            1415.6,
-            868.8,
-            874.2,
-            909.1,
-            838.7
+            933.7,
+            881.5,
+            861.3,
+            873.5,
+            964.7,
+            881.5,
+            949,
+            959.9,
+            875.9,
+            888
         ],
         "clicksUntilAnswered": [
             1,
@@ -44,137 +44,157 @@
             1
         ],
         "domContentLoadedMs": [
-            134.1,
-            121.7,
-            121.9,
-            130.4,
-            136.1,
-            125.9,
-            123.6,
-            124.4,
-            124.6,
-            125
+            161,
+            134.4,
+            155.7,
+            136.6,
+            144.3,
+            139.8,
+            154.9,
+            148.1,
+            161.9,
+            160
         ],
         "loadEventMs": [
-            135.1,
-            122.6,
-            122.8,
-            131.3,
-            136.6,
-            126.7,
-            124.5,
-            125.4,
-            125.6,
-            126
+            162.1,
+            135.3,
+            156.8,
+            137.6,
+            145.2,
+            140.9,
+            155.9,
+            149.1,
+            163,
+            161.2
         ],
         "firstContentfulPaintMs": [
-            1096,
-            1116,
-            1124,
-            1108,
-            768,
-            1696,
-            1152,
-            1152,
-            1188,
-            1116
+            1256,
+            1228,
+            1196,
+            1220,
+            1320,
+            1220,
+            1292,
+            1312,
+            1224,
+            1252
         ],
         "longTasks": [
             [
                 {
-                    "start": 81,
-                    "duration": 54
+                    "start": 91,
+                    "duration": 70
                 },
                 {
-                    "start": 534,
-                    "duration": 50
-                }
-            ],
-            [
-                {
-                    "start": 72,
-                    "duration": 50
-                }
-            ],
-            [
-                {
-                    "start": 72,
-                    "duration": 51
-                },
-                {
-                    "start": 559,
-                    "duration": 50
-                }
-            ],
-            [
-                {
-                    "start": 81,
-                    "duration": 51
-                },
-                {
-                    "start": 547,
-                    "duration": 50
-                }
-            ],
-            [
-                {
-                    "start": 80,
-                    "duration": 57
-                }
-            ],
-            [
-                {
-                    "start": 75,
-                    "duration": 52
-                },
-                {
-                    "start": 1129,
-                    "duration": 50
-                }
-            ],
-            [
-                {
-                    "start": 72,
-                    "duration": 53
-                },
-                {
-                    "start": 582,
-                    "duration": 50
-                }
-            ],
-            [
-                {
-                    "start": 72,
-                    "duration": 53
+                    "start": 589,
+                    "duration": 58
                 }
             ],
             [
                 {
                     "start": 74,
-                    "duration": 52
+                    "duration": 61
+                },
+                {
+                    "start": 538,
+                    "duration": 60
                 }
             ],
             [
                 {
-                    "start": 73,
-                    "duration": 53
+                    "start": 84,
+                    "duration": 73
+                },
+                {
+                    "start": 523,
+                    "duration": 57
+                }
+            ],
+            [
+                {
+                    "start": 74,
+                    "duration": 63
+                },
+                {
+                    "start": 518,
+                    "duration": 60
+                }
+            ],
+            [
+                {
+                    "start": 84,
+                    "duration": 61
+                },
+                {
+                    "start": 627,
+                    "duration": 59
+                }
+            ],
+            [
+                {
+                    "start": 77,
+                    "duration": 63
+                },
+                {
+                    "start": 548,
+                    "duration": 60
+                }
+            ],
+            [
+                {
+                    "start": 83,
+                    "duration": 73
+                },
+                {
+                    "start": 596,
+                    "duration": 64
+                }
+            ],
+            [
+                {
+                    "start": 86,
+                    "duration": 63
+                },
+                {
+                    "start": 617,
+                    "duration": 61
+                }
+            ],
+            [
+                {
+                    "start": 87,
+                    "duration": 76
+                },
+                {
+                    "start": 539,
+                    "duration": 61
+                }
+            ],
+            [
+                {
+                    "start": 87,
+                    "duration": 74
+                },
+                {
+                    "start": 535,
+                    "duration": 63
                 }
             ]
         ],
         "createToFirstViewportFrameMs": [
-            396.6,
-            395.4,
-            395.7,
-            381.5,
-            391.4,
-            389.5,
-            396.8,
-            388.4,
-            388.6,
-            389
+            450.9,
+            479,
+            471.9,
+            471.8,
+            491.4,
+            460.7,
+            478.8,
+            478.9,
+            488.1,
+            501.2
         ],
-        "medianCreateToFirstViewportFrameMs": 389.5,
-        "largestCreateToFirstViewportFrameMs": 396.8,
+        "medianCreateToFirstViewportFrameMs": 478.8,
+        "largestCreateToFirstViewportFrameMs": 501.2,
         "createClicksUntilAnswered": [
             1,
             1,
@@ -193,15 +213,15 @@
         "cold": "a new Chrome with an empty profile for every load",
         "warmUp": {
             "definition": "before the measured loads and not one of them: one Chrome with the same flags and a new profile opened a blank page (no app, no server), waited two animation frames, read its WebGPU adapter and was closed, so that no measured load waits for the GPU to wake from idle",
-            "launchToPageMs": 355.8,
-            "pageToAdapterMs": 2469.5,
-            "totalMs": 2825.3,
+            "launchToPageMs": 406,
+            "pageToAdapterMs": 900.4,
+            "totalMs": 1306.3,
             "adapter": "nvidia / lovelace ()"
         },
         "devicePixelRatio": 1,
         "window": "1920×1080 CSS px",
         "adapter": "nvidia / lovelace ()",
-        "chrome": "158.0.8127.108, new headless, --force-color-profile=srgb --force-high-performance-gpu --force-device-scale-factor=1"
+        "chrome": "158.0.8127.109, new headless, --force-color-profile=srgb --force-high-performance-gpu --force-device-scale-factor=1"
     },
     "pass": true,
     "environment": {
@@ -211,5 +231,5 @@
         "cores": 16,
         "memoryGb": 16
     },
-    "date": "2026-12-05T18:40:21.852Z"
+    "date": "2026-12-21T18:01:04.267Z"
 }

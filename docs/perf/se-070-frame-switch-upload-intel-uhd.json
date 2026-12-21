@@ -4,25 +4,24 @@
     "measurement": "Frame switch to a frame not in the viewport's slot cache (ArrowRight on the viewport) on the reference document (256×256, 8 layers, 64 frames), Chrome on Intel UHD: the key's timeStamp to the submit of the frame showing the new frame.",
     "statistic": "larger of two p95s: the first sweep (63 switches, composites built) and the later sweeps (126, composites cached)",
     "budgetMs": 50,
-    "resultMs": 19,
+    "resultMs": 22.399999976158142,
     "details": {
         "firstSweep": {
             "count": 63,
             "medianMs": 6,
-            "p95Ms": 19,
-            "maxMs": 49.7
+            "p95Ms": 22.4,
+            "maxMs": 50
         },
         "laterSweeps": {
             "count": 126,
-            "medianMs": 5.4,
-            "p95Ms": 11.9,
-            "maxMs": 25
+            "medianMs": 5.5,
+            "p95Ms": 12.1,
+            "maxMs": 12.3
         },
         "animationFramesToSubmit": {
-            "1": 135,
-            "2": 49,
-            "3": 2,
-            "4": 2,
+            "1": 149,
+            "2": 36,
+            "3": 3,
             "7": 1
         },
         "uploadsPerSwitch": {
@@ -33,7 +32,7 @@
         "devicePixelRatio": 1,
         "window": "1920×1080 CSS px",
         "adapter": "intel / gen-12lp ()",
-        "chrome": "158.0.8127.108, new headless, --force-color-profile=srgb --force-low-power-gpu --force-device-scale-factor=1"
+        "chrome": "158.0.8127.109, new headless, --force-color-profile=srgb --force-low-power-gpu --force-device-scale-factor=1"
     },
     "pass": true,
     "environment": {
@@ -43,5 +42,5 @@
         "cores": 16,
         "memoryGb": 16
     },
-    "date": "2026-12-09T21:37:35.504Z"
+    "date": "2026-12-21T17:57:15.118Z"
 }
