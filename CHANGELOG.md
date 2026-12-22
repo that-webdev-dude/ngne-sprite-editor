@@ -1,13 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 – 2026-12-22
 
 - Pinned `@ngne/core` to 0.5.0 (was 0.4.0). On graphics cards that rounded a translucent colour
   twice, some translucent pixels in the viewport and the preview change by one level, toward the
   exact colour. Opaque and transparent pixels are unchanged.
 - The exported `<name>.sprites.ts` is now checked against `@ngne/core` 0.5.0 as well as 0.4.0:
-  it compiles, and a game draws the same pixels with it, on both. The guide states 0.4.0 and
-  0.5.0 as supported; 0.3.0 is no longer stated as supported.
+  it compiles on both, and sprites drawn unrotated, at quarter turns or at whole-number scales
+  land on the same pixels; with pixel snapping on, other rotations and fractional scales can
+  land up to one pixel apart. The guide states 0.4.0 and 0.5.0 as supported; 0.3.0 is no longer
+  stated as supported.
 - In the exported `<name>.sprites.ts`, no function of the runtime takes more than 7 parameters,
   so linters with that limit no longer report the module. What it exports and what it draws are
   unchanged.
